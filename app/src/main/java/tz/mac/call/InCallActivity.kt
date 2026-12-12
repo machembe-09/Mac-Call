@@ -2,7 +2,12 @@
 
 package tz.mac.call
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.os.PowerManager
 import android.telecom.Call
@@ -71,6 +76,31 @@ val audioEmojis = listOf(
 
 class InCallActivity : ComponentActivity() {
     private var prox: PowerManager.WakeLock? = null
+
+    private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startRecording()
+        else Toast.makeText(this, t("Ruhusu Maikrofoni ili kurekodi", "Allow microphone to record"), Toast.LENGTH_LONG).show()
+    }
+
+    fun toggleRecording() {
+        if (Recorder.active.value) { Recorder.stop(this); return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micPerm.launch(Manifest.permission.RECORD_AUDIO); return
+        }
+        startRecording()
+    }
+
+    private fun startRecording() {
+        val n = CallManager.primary()?.number()
+        val who = Repo.lookup(this, n)?.name ?: n ?: ""
+        if (Prefs.bool("rec_speaker", true) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
+            CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, RecordService::class.java).putExtra("who", who))
+        } catch (_: Exception) {
+            Toast.makeText(this, t("Imeshindikana kuanza kurekodi", "Couldn't start recording"), Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -224,6 +254,15 @@ fun StatusLine(call: Call) {
         else -> ""
     }
     Text(listOfNotNull(text, sim).joinToString("   ·   "), color = W70, fontSize = 16.sp, letterSpacing = 0.5.sp)
+    val rec by Recorder.active.collectAsState()
+    val recStart by Recorder.startedAt.collectAsState()
+    if (rec) {
+        Spacer(Modifier.height(6.dp))
+        Surface(color = BrandRed, shape = RoundedCornerShape(50)) {
+            Text("●  REC  " + Fmt.clock(((now - recStart) / 1000).coerceAtLeast(0)), color = W, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        }
+    }
 }
 
 fun loadCaller(ctx: android.content.Context, number: String?): CallerData {
@@ -389,6 +428,7 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
     val onHold = st == Call.STATE_HOLDING
     val canHold = call.details.can(Call.Details.CAPABILITY_HOLD) || call.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
     val confable = call.conferenceableCalls
+    val rec by Recorder.active.collectAsState()
     val canMerge = confable.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
     val btns = buildList {
         add(Ctl(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, t("Nyamazisha", "Mute"), muted) { CallManager.setMuted(!muted) })
@@ -406,6 +446,8 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
             if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
         })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
+        if (st == Call.STATE_ACTIVE || rec) add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+            if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         if (Prefs.bool("emoji_on", true) && st == Call.STATE_ACTIVE) add(Ctl(Icons.Filled.EmojiEmotions, "Audio Emoji", false, onEmoji))
     }
     btns.chunked(3).forEach { row ->

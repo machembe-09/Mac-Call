@@ -22,6 +22,7 @@ object Notifier {
     const val CH_MISS = "missed"
     const val ID_CALL = 1001
     const val ID_MISSED = 1002
+    const val ID_REC = 1003
     private const val BLUE = 0xFF123B70.toInt()
 
     fun channels(ctx: Context) {

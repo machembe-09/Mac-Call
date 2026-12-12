@@ -63,6 +63,7 @@ fun SettingsScreen(nav: Nav, page: String) {
         "speed" -> SpeedPage(nav)
         "stats" -> StatsPage(nav)
         "about" -> AboutPage(nav)
+        "recordings" -> RecordingsPage(nav)
         else -> MainSettings(nav)
     }
 }
@@ -103,6 +104,7 @@ fun MainSettings(nav: Nav) {
         SItem(Icons.Filled.ContactPage, t("Kadi ya simu", "Calling card"), t("Kadi yako na mandhari ya skrini ya simu", "Your card & call screen style"), "card")
     )
     val more = listOf(
+        SItem(Icons.Filled.FiberManualRecord, t("Rekodi za simu", "Call recordings"), t("Sikiliza, shiriki au futa", "Play, share or delete"), "recordings"),
         SItem(Icons.Filled.Speed, t("Upigaji wa haraka", "Speed dial"), t("Vitufe 2-9", "Keys 2-9"), "speed"),
         SItem(Icons.Filled.BarChart, t("Takwimu za simu", "Call statistics"), null, "stats"),
         SItem(Icons.Filled.FileDownload, t("Hifadhi kumbukumbu za simu (CSV)", "Export call history (CSV)"), t("Faili la Excel/Sheets", "Opens in Excel/Sheets"), null) {
@@ -693,5 +695,48 @@ fun AboutPage(nav: Nav) {
                 Text(t("Ruhusa za app", "App permissions"))
             }
         }
+    }
+}
+
+// ------------------------------------------------------------------ Recordings
+@Composable
+fun RecordingsPage(nav: Nav) {
+    val ctx = LocalContext.current
+    var rev by remember { mutableIntStateOf(0) }
+    val list = remember(rev) { Recorder.list(ctx) }
+    var del by remember { mutableStateOf<Recording?>(null) }
+    PageScaffold(t("Rekodi za simu", "Call recordings"), { nav.pop() }) {
+        item {
+            InfoCard(t(
+                "Wakati wa simu bonyeza kitufe ⏺ Rekodi. Android hairuhusu app kuchukua sauti ya simu moja kwa moja, " +
+                    "kwa hiyo Mac-Call inarekodi kupitia maikrofoni na kuwasha spika ili sauti ya upande wa pili isikike. " +
+                    "Kwenye baadhi ya simu sauti ya upande wa pili inaweza kuwa ndogo. Mjulishe unayeongea naye kuwa unarekodi.",
+                "Tap Record during a call. Android blocks direct call-audio capture, so Mac-Call records via the microphone with speaker on."
+            ), Icons.Filled.FiberManualRecord)
+        }
+        item { SwitchItem(0, 1, t("Washa spika unaporekodi", "Turn on speaker when recording"), t("Inasaidia sauti ya upande wa pili kurekodiwa", "Helps capture the other side"), "rec_speaker", true) }
+        item { SectionTitle(t("Rekodi (${list.size})", "Recordings (${list.size})")) }
+        if (list.isEmpty()) item { Text(t("Bado hakuna rekodi.", "No recordings yet."), modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(list.size) { i ->
+            val r = list[i]
+            GroupItem(i, list.size) {
+                RowItem(Icons.Filled.PlayArrow, r.name.removePrefix("MacCall_").removeSuffix(".m4a").replace('_', ' '),
+                    Fmt.time(r.date) + (if (r.durationMs > 0) " · " + Fmt.clock(r.durationMs / 1000) else ""),
+                    onClick = {
+                        safeStart(ctx, Intent(Intent.ACTION_VIEW).setDataAndType(r.uri, "audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }) {
+                    Row {
+                        IconButton(onClick = {
+                            safeStart(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM, r.uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+                        }) { Icon(Icons.Filled.Share, t("Shiriki", "Share")) }
+                        IconButton(onClick = { del = r }) { Icon(Icons.Filled.Delete, t("Futa", "Delete")) }
+                    }
+                }
+            }
+        }
+    }
+    del?.let { r ->
+        ConfirmDialog(t("Futa rekodi?", "Delete recording?"), r.name, t("Futa", "Delete"), { del = null }) { Recorder.delete(ctx, r); rev++ }
     }
 }

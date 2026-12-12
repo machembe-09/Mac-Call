@@ -62,6 +62,7 @@ class MacInCallService : InCallService() {
         call.unregisterCallback(stateCb)
         CallManager.remove(call)
         if (CallManager.top().isEmpty()) {
+            Recorder.stop(this)
             Notifier.cancelCall(this)
             Effects.stopAlert()
         } else if (CallManager.ringing() != null) {
