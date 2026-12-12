@@ -445,10 +445,10 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
         if (canMerge) add(Ctl(Icons.Filled.CallMerge, t("Unganisha", "Merge"), false) {
             if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
         })
+        add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+            if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
         call.number()?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }
-        if (st == Call.STATE_ACTIVE || rec) add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-            if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         if (Prefs.bool("emoji_on", true) && st == Call.STATE_ACTIVE) add(Ctl(Icons.Filled.EmojiEmotions, "Audio Emoji", false, onEmoji))
     }
     btns.chunked(3).forEach { row ->
