@@ -91,6 +91,8 @@ class InCallActivity : ComponentActivity() {
     }
 
     private fun startRecording() {
+        if (!Recorder.a11yOn(this)) Toast.makeText(this, t("Kidokezo: washa Mac-Call kwenye Ufikivu (Mipangilio > Rekodi za simu) ili sauti irekodiwe.",
+            "Tip: enable Mac-Call in Accessibility (Settings > Call recordings) so audio is captured."), Toast.LENGTH_LONG).show()
         val n = CallManager.primary()?.number()
         val who = Repo.lookup(this, n)?.name ?: n ?: ""
         if (Prefs.bool("rec_speaker", true) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)

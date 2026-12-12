@@ -714,6 +714,16 @@ fun RecordingsPage(nav: Nav) {
                 "Tap Record during a call. Android blocks direct call-audio capture, so Mac-Call records via the microphone with speaker on."
             ), Icons.Filled.FiberManualRecord)
         }
+        item {
+            val on = remember(rev) { Recorder.a11yOn(ctx) }
+            GroupItem(0, 1) {
+                RowItem(Icons.Filled.Accessibility, t("Ruhusa ya kurekodi sauti (Ufikivu)", "Recording permission (Accessibility)"),
+                    if (on) t("Imewashwa ✓", "Enabled ✓") else t("Haijawashwa — bila hii rekodi zinaweza kuwa kimya. Gusa: Installed apps > Mac-Call > Washa.",
+                        "Off — recordings may be silent. Tap: Installed apps > Mac-Call > On."),
+                    onClick = { safeStart(ctx, Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); rev++ })
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         item { SwitchItem(0, 1, t("Washa spika unaporekodi", "Turn on speaker when recording"), t("Inasaidia sauti ya upande wa pili kurekodiwa", "Helps capture the other side"), "rec_speaker", true) }
         item { SectionTitle(t("Rekodi (${list.size})", "Recordings (${list.size})")) }
         if (list.isEmpty()) item { Text(t("Bado hakuna rekodi.", "No recordings yet."), modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }

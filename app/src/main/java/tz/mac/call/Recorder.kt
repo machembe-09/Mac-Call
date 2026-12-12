@@ -9,6 +9,11 @@ import android.content.pm.ServiceInfo
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityEvent
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -36,8 +41,67 @@ object Recorder {
     private fun folder() = if (Build.VERSION.SDK_INT >= 31) "Recordings/Mac-Call" else "Music/Mac-Call"
     private fun collection(): Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
+    private val h = Handler(Looper.getMainLooper())
+    // Vyanzo vya sauti kwa mpangilio: sauti ya simu yenyewe kwanza, kisha maikrofoni
+    private val sources = listOf(
+        MediaRecorder.AudioSource.VOICE_CALL, MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_COMMUNICATION
+    )
+    private var idx = 0
+    private var who = ""
+
+    /** Je, ruhusa ya Ufikivu ya Mac-Call imewashwa? (inahitajika Android 10+ ili maikrofoni isinyamazishwe wakati wa simu) */
+    fun a11yOn(ctx: Context): Boolean = try {
+        val v = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        v.contains(ctx.packageName + "/", ignoreCase = true)
+    } catch (_: Exception) { false }
+
     fun start(ctx: Context, who: String): Boolean {
         if (active.value) return true
+        this.who = who
+        idx = 0
+        val ok = tryNext(ctx.applicationContext)
+        if (ok) startedAt.value = System.currentTimeMillis()
+        return ok
+    }
+
+    private fun tryNext(ctx: Context): Boolean {
+        while (idx < sources.size) {
+            if (open(ctx, sources[idx])) { watch(ctx); return true }
+            idx++
+        }
+        return false
+    }
+
+    /** Baada ya sekunde chache, kama sauti ni ukimya mtupu, jaribu chanzo kingine. */
+    private fun watch(ctx: Context) {
+        h.postDelayed({ try { mr?.maxAmplitude } catch (_: Exception) { } }, 800)
+        h.postDelayed({
+            if (!active.value) return@postDelayed
+            val amp = try { mr?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
+            if (amp > 0) return@postDelayed
+            if (idx < sources.size - 1) {
+                discard(ctx); idx++
+                if (!tryNext(ctx)) { silentWarn(ctx); stop(ctx) }
+            } else silentWarn(ctx)
+        }, 3500)
+    }
+
+    private fun silentWarn(ctx: Context) {
+        if (!a11yOn(ctx)) Toast.makeText(ctx, t("Simu hii inanyamazisha maikrofoni wakati wa simu. Washa Mac-Call kwenye Ufikivu: Mipangilio > Rekodi za simu.",
+            "This phone mutes the mic during calls. Enable Mac-Call in Accessibility: Settings > Call recordings."), Toast.LENGTH_LONG).show()
+        else Toast.makeText(ctx, t("Hakuna sauti inayonaswa. Washa spika.", "No audio captured. Turn on speaker."), Toast.LENGTH_LONG).show()
+    }
+
+    private fun discard(ctx: Context) {
+        try { mr?.stop() } catch (_: Exception) { }
+        try { mr?.release() } catch (_: Exception) { }
+        try { pfd?.close() } catch (_: Exception) { }
+        uri?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) { } }
+        mr = null; pfd = null; uri = null
+    }
+
+    private fun open(ctx: Context, source: Int): Boolean {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val clean = who.filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(' ', '_').take(30).ifBlank { "simu" }
         val values = ContentValues().apply {
@@ -47,10 +111,12 @@ object Recorder {
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
         val u = try { ctx.contentResolver.insert(collection(), values) } catch (_: Exception) { null } ?: return false
+        var fd: ParcelFileDescriptor? = null
+        var r: MediaRecorder? = null
         return try {
-            val fd = ctx.contentResolver.openFileDescriptor(u, "w") ?: throw IllegalStateException("fd")
-            val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(ctx) else @Suppress("DEPRECATION") MediaRecorder()
-            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            fd = ctx.contentResolver.openFileDescriptor(u, "w") ?: throw IllegalStateException("fd")
+            r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(ctx) else @Suppress("DEPRECATION") MediaRecorder()
+            r.setAudioSource(source)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             r.setAudioEncodingBitRate(96_000)
@@ -59,20 +125,20 @@ object Recorder {
             r.prepare()
             r.start()
             mr = r; pfd = fd; uri = u
-            startedAt.value = System.currentTimeMillis()
             active.value = true
             true
         } catch (_: Exception) {
-            try { pfd?.close() } catch (_: Exception) { }
+            try { r?.release() } catch (_: Exception) { }
+            try { fd?.close() } catch (_: Exception) { }
             try { ctx.contentResolver.delete(u, null, null) } catch (_: Exception) { }
-            mr = null; pfd = null; uri = null
             false
         }
     }
 
     fun stop(ctx: Context) {
+        h.removeCallbacksAndMessages(null)
         if (!active.value) return
-        var ok = true
+        var ok = mr != null
         try { mr?.stop() } catch (_: Exception) { ok = false }
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
@@ -139,4 +205,13 @@ class RecordService : Service() {
         if (Recorder.active.value) Recorder.stop(this)
         super.onDestroy()
     }
+}
+
+/**
+ * Huduma ya Ufikivu (haifanyi kitu chochote kwenye skrini).
+ * Ikiwashwa, Android 10+ inaruhusu Mac-Call kunasa sauti ya maikrofoni wakati wa simu.
+ */
+class RecAccessibilityService : AccessibilityService() {
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
+    override fun onInterrupt() { }
 }

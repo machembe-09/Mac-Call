@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mac-Call</string>
+    <string name="rec_a11y_desc">Inaruhusu Mac-Call kurekodi sauti ya simu (pande zote mbili) unapobonyeza Rekodi. Haisomi wala haibadilishi chochote kwenye skrini yako.</string>
 </resources>

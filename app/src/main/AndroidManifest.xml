@@ -93,6 +93,17 @@
         <receiver android:name=".CallActionReceiver" android:exported="false" />
 
         <service
+            android:name=".RecAccessibilityService"
+            android:exported="true"
+            android:label="Mac-Call: kurekodi simu"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/rec_accessibility" />
+        </service>
+
+        <service
             android:name=".RecordService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
