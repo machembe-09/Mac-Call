@@ -19,6 +19,7 @@ class MacInCallService : InCallService() {
                 }
                 Call.STATE_DISCONNECTED -> {
                     Effects.stopAlert()
+                    if (CallManager.top().none { it != call && it.st() != Call.STATE_DISCONNECTED }) RecorderService.stop(this@MacInCallService)
                     val cause = call.details.disconnectCause
                     if (cause != null && cause.code == DisconnectCause.MISSED) Notifier.missed(this@MacInCallService, call.number())
                     if (Prefs.bool("vib_end")) Effects.vibrate(this@MacInCallService, 120)

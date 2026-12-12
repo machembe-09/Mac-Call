@@ -61,7 +61,7 @@ val neededPerms: Array<String> = buildList {
     add(Manifest.permission.CALL_PHONE); add(Manifest.permission.READ_CALL_LOG); add(Manifest.permission.WRITE_CALL_LOG)
     add(Manifest.permission.READ_CONTACTS); add(Manifest.permission.WRITE_CONTACTS); add(Manifest.permission.READ_PHONE_STATE)
     add(Manifest.permission.READ_PHONE_NUMBERS); add(Manifest.permission.ANSWER_PHONE_CALLS)
-    add(Manifest.permission.READ_SMS); add(Manifest.permission.SEND_SMS)
+    add(Manifest.permission.READ_SMS); add(Manifest.permission.SEND_SMS); add(Manifest.permission.RECORD_AUDIO)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
