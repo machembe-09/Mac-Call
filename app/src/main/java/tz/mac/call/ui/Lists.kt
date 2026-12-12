@@ -9,7 +9,13 @@ import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -186,6 +193,7 @@ fun CallRow(nav: Nav, e: Entry, contact: Contact?, spam: Boolean, expanded: Bool
     val missed = c.type == Calls.MISSED_TYPE
     val sim = remember(c.account) { Dialer.simLabelById(ctx, c.account) }
     val sub = remember(c.number, Prefs.version.intValue) { if (hidden) "" else subtitleFor(c.number) }
+    SwipeRow(c.number.takeIf { !hidden }) {
     Column(
         Modifier.fillMaxWidth()
             .combinedClickable(onClick = onToggle, onLongClick = onLong)
@@ -217,6 +225,7 @@ fun CallRow(nav: Nav, e: Entry, contact: Contact?, spam: Boolean, expanded: Bool
             }
         }
     }
+    }
 }
 
 @Composable
@@ -228,6 +237,56 @@ fun MiniAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 fun Modifier.clip16(): Modifier = this.then(Modifier.clip(RoundedCornerShape(16.dp)))
+
+/**
+ * Inafunika mstari ili uweze kuuteleza: kulia kupiga simu, kushoto kwenda kwenye ujumbe (SMS).
+ */
+@Composable
+fun SwipeRow(number: String?, content: @Composable () -> Unit) {
+    if (number.isNullOrBlank()) { content(); return }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val offset = remember(number) { Animatable(0f) }
+    val d = LocalDensity.current
+    val max = with(d) { 112.dp.toPx() }
+    val threshold = with(d) { 78.dp.toPx() }
+    val v = offset.value
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.matchParentSize().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Kulia (teleza kulia) = Piga simu
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Call, null, tint = CallGreen, modifier = Modifier.size(26.dp).alpha((v / threshold).coerceIn(0f, 1f)))
+                if (v > 20f) { Spacer(Modifier.width(8.dp)); Text(t("Piga", "Call"), color = CallGreen, fontWeight = FontWeight.SemiBold) }
+            }
+            Spacer(Modifier.weight(1f))
+            // Kushoto (teleza kushoto) = Ujumbe
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (v < -20f) { Text(t("Ujumbe", "Message"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold); Spacer(Modifier.width(8.dp)) }
+                Icon(Icons.Filled.Sms, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp).alpha((-v / threshold).coerceIn(0f, 1f)))
+            }
+        }
+        Box(
+            Modifier.offset { IntOffset(v.roundToInt(), 0) }
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(number) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                when {
+                                    offset.value > threshold -> { CallUi.call(ctx, number); offset.animateTo(0f) }
+                                    offset.value < -threshold -> { Dialer.openSms(ctx, number); offset.animateTo(0f) }
+                                    else -> offset.animateTo(0f)
+                                }
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                        onHorizontalDrag = { change, dx -> change.consume(); scope.launch { offset.snapTo((offset.value + dx).coerceIn(-max, max)) } }
+                    )
+                }
+        ) { content() }
+    }
+}
 
 @Composable
 fun CallMenu(nav: Nav, e: Entry, contact: Contact?, onDismiss: () -> Unit, onLocation: (String) -> Unit) {
@@ -362,6 +421,7 @@ fun ContactsTab(nav: Nav) {
 @Composable
 fun ContactRow(c: Contact, nav: Nav, sub: String? = null) {
     val ctx = LocalContext.current
+    SwipeRow(c.numbers.firstOrNull()) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = { nav.push(Route.Detail(null, c.id)) }, onLongClick = { c.numbers.firstOrNull()?.let { CallUi.call(ctx, it) } })
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -374,6 +434,7 @@ fun ContactRow(c: Contact, nav: Nav, sub: String? = null) {
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (c.starred) Icon(Icons.Filled.Star, null, tint = Gold, modifier = Modifier.size(18.dp))
+    }
     }
 }
 
