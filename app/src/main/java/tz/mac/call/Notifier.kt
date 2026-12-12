@@ -88,32 +88,34 @@ object Notifier {
         val name = if (call.isConf()) t("Simu ya kikundi", "Conference call") else nameOf(ctx, number)
         val open = act(ctx, 4, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val hang = bc(ctx, 5, CallActionReceiver.HANGUP)
-        val state = when (call.st()) {
+        val muteA = bc(ctx, 10, CallActionReceiver.MUTE)
+        val holdA = bc(ctx, 11, CallActionReceiver.HOLD)
+        val st = call.st()
+        val onHold = st == Call.STATE_HOLDING
+        val muted = CallManager.audio.value?.isMuted == true
+        val canHold = onHold || call.details.can(Call.Details.CAPABILITY_HOLD) || call.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
+        val state = when (st) {
             Call.STATE_HOLDING -> t("Imesitishwa", "On hold")
             Call.STATE_DIALING, Call.STATE_CONNECTING -> t("Inapiga…", "Calling…")
             else -> t("Simu inaendelea", "Ongoing call")
         }
-        fun base(): NotificationCompat.Builder {
-            val b = NotificationCompat.Builder(ctx, CH_ON)
-                .setSmallIcon(R.drawable.ic_stat_call)
-                .setContentTitle(name)
-                .setContentText(state)
-                .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setColor(BLUE)
-                .setContentIntent(open)
-            val ct = call.details.connectTimeMillis
-            if (call.st() == Call.STATE_ACTIVE && ct > 0) b.setWhen(ct).setUsesChronometer(true).setShowWhen(true)
-            return b
+        val b = NotificationCompat.Builder(ctx, CH_ON)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setContentTitle(name)
+            .setContentText(state)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setColor(BLUE)
+            .setContentIntent(open)
+        val ct = call.details.connectTimeMillis
+        if (st == Call.STATE_ACTIVE && ct > 0) b.setWhen(ct).setUsesChronometer(true).setShowWhen(true)
+        if (st == Call.STATE_ACTIVE || onHold) {
+            b.addAction(0, if (muted) t("Ondoa", "Unmute") else t("Nyamazisha", "Mute"), muteA)
+            if (canHold) b.addAction(0, if (onHold) t("Endelea", "Resume") else t("Shikilia", "Hold"), holdA)
         }
-        val n = try {
-            val person = Person.Builder().setName(name).setImportant(true).build()
-            base().setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hang)).build()
-        } catch (_: Exception) {
-            base().addAction(0, t("Kata simu", "Hang up"), hang).build()
-        }
-        post(ctx, ID_CALL, n)
+        b.addAction(0, t("Kata simu", "End"), hang)
+        post(ctx, ID_CALL, b.build())
     }
 
     fun missed(ctx: Context, number: String?) {

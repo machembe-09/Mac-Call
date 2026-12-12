@@ -75,6 +75,7 @@ class MacInCallService : InCallService() {
     @Deprecated("Deprecated in Java")
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         CallManager.audio.value = audioState
+        if (CallManager.ringing() == null && CallManager.top().isNotEmpty()) Notifier.ongoing(this)
     }
 
     override fun onDestroy() {

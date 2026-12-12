@@ -10,6 +10,8 @@ class CallActionReceiver : BroadcastReceiver() {
         const val HANGUP = "tz.mac.call.HANGUP"
         const val CALLBACK = "tz.mac.call.CALLBACK"
         const val CLEAR_MISSED = "tz.mac.call.CLEAR_MISSED"
+        const val MUTE = "tz.mac.call.MUTE"
+        const val HOLD = "tz.mac.call.HOLD"
     }
 
     override fun onReceive(ctx: Context, i: Intent) {
@@ -17,6 +19,14 @@ class CallActionReceiver : BroadcastReceiver() {
         when (i.action) {
             DECLINE -> { Effects.stopAlert(); CallManager.ringing()?.reject(false, null) }
             HANGUP -> CallManager.primary()?.disconnect()
+            MUTE -> {
+                CallManager.setMuted(CallManager.audio.value?.isMuted != true)
+                Notifier.ongoing(ctx)
+            }
+            HOLD -> {
+                val c = CallManager.primary()
+                if (c?.st() == android.telecom.Call.STATE_HOLDING) c.unhold() else c?.hold()
+            }
             CALLBACK -> {
                 Notifier.cancelMissed(ctx)
                 i.getStringExtra("n")?.let { Dialer.place(ctx, it) }
