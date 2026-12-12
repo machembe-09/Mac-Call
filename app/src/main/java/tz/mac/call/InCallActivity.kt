@@ -441,8 +441,6 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
         if (bt) add(Ctl(Icons.Filled.Bluetooth, "Bluetooth", route == CallAudioState.ROUTE_BLUETOOTH) {
             CallManager.setRoute(if (route == CallAudioState.ROUTE_BLUETOOTH) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
         })
-        if (canHold || onHold) add(Ctl(if (onHold) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-            if (onHold) t("Endelea", "Resume") else t("Shikilia", "Hold"), onHold) { if (onHold) call.unhold() else call.hold() })
         if (held != null) add(Ctl(Icons.Filled.SwapCalls, t("Badilisha", "Swap"), false) { held.unhold() })
         if (canMerge) add(Ctl(Icons.Filled.CallMerge, t("Unganisha", "Merge"), false) {
             if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
@@ -451,7 +449,6 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
             if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
         call.number()?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }
-        if (Prefs.bool("emoji_on", true) && st == Call.STATE_ACTIVE) add(Ctl(Icons.Filled.EmojiEmotions, "Audio Emoji", false, onEmoji))
     }
     btns.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

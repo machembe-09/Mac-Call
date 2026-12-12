@@ -99,7 +99,6 @@ fun MainSettings(nav: Nav) {
         SItem(Icons.Filled.Chat, t("Majibu ya haraka", "Quick responses"), null, "quick"),
         SItem(Icons.Filled.VolumeUp, t("Sauti na mtetemo", "Sounds and vibration"), null, "sounds"),
         SItem(Icons.Filled.Voicemail, t("Ujumbe wa sauti (Voicemail)", "Voicemail"), null, "voicemail"),
-        SItem(Icons.Filled.EmojiEmotions, "Audio Emoji", null, "emoji"),
         SItem(Icons.Filled.MusicNote, t("Milio ya anwani", "Contact ringtones"), null, "ringtones"),
         SItem(Icons.Filled.ContactPage, t("Kadi ya simu", "Calling card"), t("Kadi yako na mandhari ya skrini ya simu", "Your card & call screen style"), "card")
     )
