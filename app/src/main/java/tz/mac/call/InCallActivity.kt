@@ -3,13 +3,7 @@
 package tz.mac.call
 
 import android.Manifest
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -259,15 +253,7 @@ fun StatusLine(call: Call) {
         Call.STATE_SELECT_PHONE_ACCOUNT -> t("Chagua SIM", "Choose SIM")
         else -> ""
     }
-    val rec by RecorderService.active.collectAsState()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (rec) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(BrandRed))
-            Spacer(Modifier.width(6.dp))
-            Text("REC  ", color = W, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(listOfNotNull(text, sim).joinToString("   ·   "), color = W70, fontSize = 16.sp, letterSpacing = 0.5.sp)
-    }
+    Text(listOfNotNull(text, sim).joinToString("   ·   "), color = W70, fontSize = 16.sp, letterSpacing = 0.5.sp)
     val rec by Recorder.active.collectAsState()
     val recStart by Recorder.startedAt.collectAsState()
     if (rec) {
@@ -441,14 +427,6 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
     val st = call.st()
     val onHold = st == Call.STATE_HOLDING
     val canHold = call.details.can(Call.Details.CAPABILITY_HOLD) || call.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
-    val ctx = LocalContext.current
-    val number = call.number()
-    val recording by RecorderService.active.collectAsState()
-    val now by produceState(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
-    val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) RecorderService.start(ctx, number)
-        else Toast.makeText(ctx, t("Ruhusu maikrofoni ili kurekodi", "Allow microphone to record"), Toast.LENGTH_LONG).show()
-    }
     val confable = call.conferenceableCalls
     val rec by Recorder.active.collectAsState()
     val canMerge = confable.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
@@ -458,17 +436,6 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
         add(Ctl(Icons.Filled.VolumeUp, t("Spika", "Speaker"), route == CallAudioState.ROUTE_SPEAKER) {
             CallManager.setRoute(if (route == CallAudioState.ROUTE_SPEAKER) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
         })
-        if (st == Call.STATE_ACTIVE || st == Call.STATE_HOLDING || recording) add(Ctl(
-            if (recording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-            if (recording) Fmt.clock(((now - RecorderService.since) / 1000).coerceAtLeast(0)) else t("Rekodi", "Record"), recording
-        ) {
-            when {
-                recording -> RecorderService.stop(ctx)
-                ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> RecorderService.start(ctx, number)
-                else -> micPerm.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        })
-        if (number != null) add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(ctx, number) })
         if (bt) add(Ctl(Icons.Filled.Bluetooth, "Bluetooth", route == CallAudioState.ROUTE_BLUETOOTH) {
             CallManager.setRoute(if (route == CallAudioState.ROUTE_BLUETOOTH) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
         })
@@ -479,6 +446,7 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
             if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
         })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
+        call.number()?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }
         if (st == Call.STATE_ACTIVE || rec) add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
             if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         if (Prefs.bool("emoji_on", true) && st == Call.STATE_ACTIVE) add(Ctl(Icons.Filled.EmojiEmotions, "Audio Emoji", false, onEmoji))
