@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rangi rasmi za Machembe -->
+    <color name="brand_blue">#123B70</color>
+    <color name="brand_red">#D71920</color>
+    <color name="brand_white">#FFFFFF</color>
+</resources>

@@ -1,0 +1,567 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package tz.mac.call
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.PowerManager
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.TelecomManager
+import android.telecom.VideoProfile
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tz.mac.call.ui.*
+import kotlin.math.roundToInt
+
+data class AEmoji(val emoji: String, val sw: String, val en: String, val tones: String)
+
+val audioEmojis = listOf(
+    AEmoji("🎉", "Shangwe", "Celebrate", "159#951"),
+    AEmoji("🔔", "Kengele", "Bell", "#*#*#*"),
+    AEmoji("👏", "Hongera", "Applause", "3131313"),
+    AEmoji("💓", "Mapigo ya moyo", "Heartbeat", "00 00 00"),
+    AEmoji("🎵", "Wimbo mfupi", "Tune", "1235321"),
+    AEmoji("😂", "Kicheko", "Laugh", "9898989"),
+    AEmoji("⏰", "Kengele ya saa", "Alarm", "########"),
+    AEmoji("🙏", "Asante", "Thanks", "741")
+)
+
+class InCallActivity : ComponentActivity() {
+    private var prox: PowerManager.WakeLock? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableEdgeToEdge()
+        handle(intent)
+        setContent { MacTheme(forceDark = true) { InCallScreen(this) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(i: Intent?) {
+        if (i?.getStringExtra("action") == "answer") {
+            i.removeExtra("action")
+            CallManager.ringing()?.let { answer(it) }
+        }
+    }
+
+    fun answer(c: Call) {
+        Effects.stopAlert()
+        c.answer(VideoProfile.STATE_AUDIO_ONLY)
+    }
+
+    fun decline(c: Call) {
+        Effects.stopAlert()
+        c.reject(false, null)
+    }
+
+    fun silence() {
+        Effects.stopAlert()
+        try { getSystemService(TelecomManager::class.java).silenceRinger() } catch (_: Exception) { }
+    }
+
+    fun proximity(on: Boolean) {
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            if (on) {
+                if (prox == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                    prox = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "maccall:proximity").also { it.acquire(4 * 60 * 60 * 1000L) }
+                }
+            } else {
+                prox?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
+                prox = null
+            }
+        } catch (_: Exception) { }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) &&
+            CallManager.ringing() != null && Prefs.bool("vol_silence", true)) {
+            silence(); return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDestroy() {
+        proximity(false)
+        super.onDestroy()
+    }
+
+    fun addCall() {
+        try {
+            startActivity(Intent(this, MainActivity::class.java).putExtra("add_call", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { }
+    }
+}
+
+private val W = Color.White
+private val W70 = Color.White.copy(alpha = 0.75f)
+private val Glass = Color.White.copy(alpha = 0.13f)
+
+data class CallerData(val hit: Hit?, val loc: Loc?, val info: String, val spam: Boolean, val sms: SmsLast?, val last: CallItem?)
+
+@Composable
+fun InCallScreen(act: InCallActivity) {
+    val calls by CallManager.calls.collectAsState()
+    val tick by CallManager.tick.collectAsState()
+    val audio by CallManager.audio.collectAsState()
+    val top = remember(calls, tick) { CallManager.top() }
+    val primary = remember(calls, tick) { CallManager.primary() }
+    val waiting = remember(calls, tick) { top.firstOrNull { it.st() == Call.STATE_RINGING && it != primary } }
+    val held = remember(calls, tick) { top.firstOrNull { it != primary && it.st() == Call.STATE_HOLDING } }
+    val bg = gradients.getOrElse(Prefs.int("bg", 0)) { gradients[0] }
+    var keypad by remember { mutableStateOf(false) }
+    var quick by remember { mutableStateOf(false) }
+    var emoji by remember { mutableStateOf(false) }
+
+    val alive = top.any { it.st() != Call.STATE_DISCONNECTED }
+    LaunchedEffect(alive) {
+        if (!alive) {
+            delay(1600)
+            if (CallManager.top().none { it.st() != Call.STATE_DISCONNECTED }) act.finish()
+        }
+    }
+    val state = primary?.st()
+    val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
+    LaunchedEffect(state, route) {
+        act.proximity((state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING) && route == CallAudioState.ROUTE_EARPIECE)
+    }
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(bg)).systemBarsPadding()) {
+        if (primary == null) {
+            Text(t("Simu imekatika", "Call ended"), color = W, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center))
+        } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (waiting != null) WaitingBanner(waiting, primary, act)
+            if (held != null) HeldStrip(held)
+            Spacer(Modifier.height(20.dp))
+            StatusLine(primary)
+            Spacer(Modifier.height(18.dp))
+            CallerBlock(primary, compact = keypad)
+            Spacer(Modifier.weight(1f))
+            when (state) {
+                Call.STATE_RINGING -> RingingControls(primary, act) { quick = true }
+                Call.STATE_SELECT_PHONE_ACCOUNT -> SimSelect(primary)
+                else -> if (keypad) InCallKeypad(primary) { keypad = false }
+                else ActiveControls(primary, top, held, audio, act, onKeypad = { keypad = true }, onEmoji = { emoji = true })
+            }
+            if (state != Call.STATE_RINGING) {
+                Spacer(Modifier.height(18.dp))
+                RoundButton(Icons.Filled.CallEnd, BrandRed, null, size = 74) { primary.disconnect() }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    if (quick) QuickReplySheet(primary, act) { quick = false }
+    if (emoji && primary != null) EmojiSheet(primary) { emoji = false }
+}
+
+@Composable
+fun StatusLine(call: Call) {
+    val ctx = LocalContext.current
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
+    val sim = remember(call) { Dialer.simLabel(ctx, call.details.accountHandle) }
+    val st = call.st()
+    val text = when (st) {
+        Call.STATE_RINGING -> t("Simu inaingia", "Incoming call")
+        Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> t("Inapiga…", "Calling…")
+        Call.STATE_ACTIVE -> { val ct = call.details.connectTimeMillis; if (ct > 0) Fmt.clock(((now - ct) / 1000).coerceAtLeast(0)) else "00:00" }
+        Call.STATE_HOLDING -> t("Imesitishwa", "On hold")
+        Call.STATE_DISCONNECTING -> t("Inakata…", "Ending…")
+        Call.STATE_DISCONNECTED -> t("Simu imekatika", "Call ended") +
+            (call.details.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+        Call.STATE_SELECT_PHONE_ACCOUNT -> t("Chagua SIM", "Choose SIM")
+        else -> ""
+    }
+    Text(listOfNotNull(text, sim).joinToString("   ·   "), color = W70, fontSize = 16.sp, letterSpacing = 0.5.sp)
+}
+
+fun loadCaller(ctx: android.content.Context, number: String?): CallerData {
+    val hit = Repo.lookup(ctx, number)
+    val loc = Prefs.location(number) ?: Repo.address(ctx, hit?.id)
+    return CallerData(hit, loc, NumberInfo.lookup(number).line(), Prefs.isSpam(number), Repo.lastSms(ctx, number), Repo.lastCall(ctx, number))
+}
+
+@Composable
+fun CallerBlock(call: Call, compact: Boolean) {
+    val ctx = LocalContext.current
+    val number = call.number()
+    val conf = call.isConf()
+    val hidden = number == null || call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
+    val data by produceState<CallerData?>(null, number) { value = withContext(Dispatchers.IO) { loadCaller(ctx, number) } }
+    val d = data
+    val name = when {
+        conf -> t("Simu ya kikundi", "Conference call") + " (${call.children.size})"
+        hidden -> t("Namba iliyofichwa", "Private number")
+        else -> d?.hit?.name ?: Fmt.number(number ?: "")
+    }
+    val showId = Prefs.bool("caller_id", true)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!compact) {
+            Avatar(name, d?.hit?.photo, 112.dp, spam = d?.spam == true)
+            Spacer(Modifier.height(16.dp))
+        }
+        Text(name, color = W, fontSize = if (name.length > 18) 26.sp else 32.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (d?.hit != null && number != null) Text(Fmt.number(number), color = W70, fontSize = 16.sp)
+        if (showId && !hidden && !conf && d != null) {
+            d.loc?.let { l ->
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LocationOn, null, tint = Gold, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(l.text(), color = W, fontSize = 15.sp)
+                }
+            }
+            if (d.info.isNotBlank()) Text(d.info, color = W70, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+        if (d?.spam == true) {
+            Spacer(Modifier.height(8.dp))
+            Surface(color = BrandRed, shape = RoundedCornerShape(50)) {
+                Text(t("⚠  Inashukiwa kuwa SPAM", "⚠  Suspected SPAM"), color = W, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+            }
+        }
+        if (!compact && !hidden && !conf && d != null && Prefs.bool("history_on_call", true)) {
+            Spacer(Modifier.height(16.dp))
+            HistoryCard(d)
+        }
+    }
+}
+
+@Composable
+fun HistoryCard(d: CallerData) {
+    Surface(color = Glass, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (d.sms == null && d.last == null) {
+                Text(t("Hamjawahi kuwasiliana kabla", "First time contact"), color = W70, fontSize = 14.sp)
+            }
+            d.sms?.let { s ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Filled.Sms, null, tint = W70, modifier = Modifier.size(18.dp).padding(top = 2.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text((if (s.sent) t("Wewe: ", "You: ") else "") + s.body, color = W, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(t("Ujumbe wa mwisho · ", "Last message · ") + Fmt.relative(s.date), color = W70, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (d.sms != null && d.last != null) Spacer(Modifier.height(10.dp))
+            d.last?.let { c ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Fmt.typeIcon(c.type), null, tint = W70, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t("Simu ya mwisho: ", "Last call: ") + Fmt.typeText(c.type).lowercase() + " · " + Fmt.relative(c.date) +
+                        (Fmt.dur(c.duration).takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                        color = W, fontSize = 14.sp, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoundButton(icon: ImageVector, color: Color, label: String?, size: Int = 72, iconRotate: Float = 0f, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(size.dp).clip(CircleShape).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, label, tint = W, modifier = Modifier.size((size * 0.42f).dp).rotate(iconRotate))
+        }
+        if (label != null) { Spacer(Modifier.height(6.dp)); Text(label, color = W70, fontSize = 13.sp) }
+    }
+}
+
+@Composable
+fun RingingControls(call: Call, act: InCallActivity, onQuick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        RoundButton(Icons.Filled.Sms, Glass, t("Jibu kwa ujumbe", "Reply with SMS"), size = 54, onClick = onQuick)
+        RoundButton(Icons.Filled.NotificationsOff, Glass, t("Nyamazisha", "Silence"), size = 54) { act.silence() }
+    }
+    Spacer(Modifier.height(28.dp))
+    if (Prefs.int("gesture", 0) == 0) SwipeAnswer({ act.answer(call) }, { act.decline(call) })
+    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        RoundButton(Icons.Filled.CallEnd, BrandRed, t("Kataa", "Decline"), size = 76) { act.decline(call) }
+        RoundButton(Icons.Filled.Call, CallGreen, t("Pokea", "Answer"), size = 76) { act.answer(call) }
+    }
+}
+
+@Composable
+fun SwipeAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val off = remember { Animatable(0f) }
+    val limit = with(LocalDensity.current) { 130.dp.toPx() }
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val s by pulse.animateFloat(1f, 1.12f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "s")
+    val v = off.value
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Filled.KeyboardArrowUp, null, tint = W70)
+        Text(t("Telezesha juu kupokea", "Swipe up to answer"), color = W70, fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.offset { IntOffset(0, v.roundToInt()) }
+                .scale(if (v == 0f) s else 1f)
+                .size(84.dp).clip(CircleShape)
+                .background(if (v > 20f) BrandRed else CallGreen)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                val cur = off.value
+                                when {
+                                    cur < -limit * 0.75f -> { onAnswer(); off.snapTo(0f) }
+                                    cur > limit * 0.75f -> { onDecline(); off.snapTo(0f) }
+                                    else -> off.animateTo(0f)
+                                }
+                            }
+                        },
+                        onDragCancel = { scope.launch { off.animateTo(0f) } },
+                        onVerticalDrag = { change, dy ->
+                            change.consume()
+                            scope.launch { off.snapTo((off.value + dy).coerceIn(-limit, limit)) }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Call, null, tint = W, modifier = Modifier.size(36.dp).rotate(if (v > 20f) 135f else 0f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(t("Telezesha chini kukataa", "Swipe down to decline"), color = W70, fontSize = 13.sp)
+        Icon(Icons.Filled.KeyboardArrowDown, null, tint = W70)
+    }
+}
+
+class Ctl(val icon: ImageVector, val label: String, val on: Boolean, val action: () -> Unit)
+
+@Composable
+fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioState?, act: InCallActivity, onKeypad: () -> Unit, onEmoji: () -> Unit) {
+    val muted = audio?.isMuted == true
+    val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
+    val bt = ((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0
+    val st = call.st()
+    val onHold = st == Call.STATE_HOLDING
+    val canHold = call.details.can(Call.Details.CAPABILITY_HOLD) || call.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
+    val confable = call.conferenceableCalls
+    val canMerge = confable.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
+    val btns = buildList {
+        add(Ctl(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, t("Nyamazisha", "Mute"), muted) { CallManager.setMuted(!muted) })
+        add(Ctl(Icons.Filled.Dialpad, t("Kibodi", "Keypad"), false, onKeypad))
+        add(Ctl(Icons.Filled.VolumeUp, t("Spika", "Speaker"), route == CallAudioState.ROUTE_SPEAKER) {
+            CallManager.setRoute(if (route == CallAudioState.ROUTE_SPEAKER) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+        })
+        if (bt) add(Ctl(Icons.Filled.Bluetooth, "Bluetooth", route == CallAudioState.ROUTE_BLUETOOTH) {
+            CallManager.setRoute(if (route == CallAudioState.ROUTE_BLUETOOTH) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH)
+        })
+        if (canHold || onHold) add(Ctl(if (onHold) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+            if (onHold) t("Endelea", "Resume") else t("Shikilia", "Hold"), onHold) { if (onHold) call.unhold() else call.hold() })
+        if (held != null) add(Ctl(Icons.Filled.SwapCalls, t("Badilisha", "Swap"), false) { held.unhold() })
+        if (canMerge) add(Ctl(Icons.Filled.CallMerge, t("Unganisha", "Merge"), false) {
+            if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
+        })
+        add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
+        if (Prefs.bool("emoji_on", true) && st == Call.STATE_ACTIVE) add(Ctl(Icons.Filled.EmojiEmotions, "Audio Emoji", false, onEmoji))
+    }
+    btns.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            row.forEach { c -> CtlButton(c) }
+            repeat(3 - row.size) { Spacer(Modifier.width(80.dp)) }
+        }
+    }
+}
+
+@Composable
+fun CtlButton(c: Ctl) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp)) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(if (c.on) W else Glass).clickable(onClick = c.action), contentAlignment = Alignment.Center) {
+            Icon(c.icon, c.label, tint = if (c.on) BrandBlue else W, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(c.label, color = W70, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun InCallKeypad(call: Call, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var typed by remember { mutableStateOf("") }
+    Text(typed.takeLast(18).ifEmpty { " " }, color = W, fontSize = 30.sp)
+    Spacer(Modifier.height(8.dp))
+    listOf("123", "456", "789", "*0#").forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            row.forEach { ch ->
+                Box(Modifier.size(68.dp).clip(CircleShape).background(Glass).clickable {
+                    typed += ch
+                    call.playDtmfTone(ch)
+                    if (Prefs.bool("dial_haptic", true)) Effects.vibrate(ctx, 15)
+                    scope.launch { delay(160); call.stopDtmfTone() }
+                }, contentAlignment = Alignment.Center) { Text(ch.toString(), color = W, fontSize = 28.sp) }
+            }
+        }
+    }
+    TextButton(onClick = onClose) { Text(t("Ficha kibodi", "Hide keypad"), color = W) }
+}
+
+@Composable
+fun SimSelect(call: Call) {
+    val ctx = LocalContext.current
+    val accts = remember { Dialer.accounts(ctx) }
+    Text(t("Piga kwa SIM ipi?", "Call with which SIM?"), color = W, fontSize = 18.sp)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        accts.forEachIndexed { i, h ->
+            Button(onClick = { call.phoneAccountSelected(h, false) }, colors = ButtonDefaults.buttonColors(containerColor = if (i == 0) CallGreen else BrandRed)) {
+                Icon(Icons.Filled.SimCard, null); Spacer(Modifier.width(6.dp))
+                Text("SIM ${i + 1} " + (Dialer.account(ctx, h)?.label ?: ""))
+            }
+        }
+    }
+}
+
+@Composable
+fun WaitingBanner(ring: Call, active: Call, act: InCallActivity) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val n = ring.number()
+    val name by produceState(n?.let { Fmt.number(it) } ?: t("Namba iliyofichwa", "Private number"), n) {
+        withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it }
+    }
+    Surface(color = W, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(t("Simu nyingine inaingia", "Another call is coming in"), color = BrandBlue, fontSize = 13.sp)
+            Text(name, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { ring.reject(false, null) }, modifier = Modifier.weight(1f)) { Text(t("Kataa", "Decline"), color = BrandRed, maxLines = 1) }
+                Button(onClick = { act.answer(ring) }, modifier = Modifier.weight(1.4f), colors = ButtonDefaults.buttonColors(containerColor = CallGreen)) {
+                    Text(t("Shikilia & pokea", "Hold & answer"), maxLines = 1)
+                }
+                Button(onClick = { active.disconnect(); scope.launch { delay(600); act.answer(ring) } }, modifier = Modifier.weight(1.3f),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)) { Text(t("Kata & pokea", "End & answer"), maxLines = 1) }
+            }
+        }
+    }
+}
+
+@Composable
+fun HeldStrip(held: Call) {
+    val ctx = LocalContext.current
+    val n = held.number()
+    val name by produceState(n?.let { Fmt.number(it) } ?: "", n) { withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it } }
+    Surface(color = Glass, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { held.unhold() }) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.PhonePaused, null, tint = Gold)
+            Spacer(Modifier.width(10.dp))
+            Text(t("Imesitishwa: ", "On hold: ") + name, color = W, modifier = Modifier.weight(1f))
+            Text(t("Gusa kubadilisha", "Tap to swap"), color = W70, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun QuickReplySheet(call: Call?, act: InCallActivity, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var custom by remember { mutableStateOf("") }
+    val number = call?.number()
+    fun send(text: String) {
+        if (call != null) act.decline(call)
+        Dialer.sendSms(ctx, number, text)
+        onDismiss()
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+            Text(t("Kataa na tuma ujumbe", "Decline with message"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Prefs.quick().forEach { q ->
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { send(q) }) {
+                    Text(q, modifier = Modifier.padding(16.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(custom, { custom = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text(t("Andika ujumbe wako…", "Write your own…")) },
+                trailingIcon = { IconButton(onClick = { if (custom.isNotBlank()) send(custom) }) { Icon(Icons.Filled.Send, null) } })
+        }
+    }
+}
+
+@Composable
+fun EmojiSheet(call: Call, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+            Text("Audio Emoji", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(t("Upande wa pili utasikia mlio wa sauti.", "The other person will hear a short tone melody."),
+                style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            audioEmojis.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    row.forEach { e ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable {
+                            scope.launch { playEmoji(call, e.tones) }
+                        }.padding(8.dp)) {
+                            Text(e.emoji, fontSize = 34.sp)
+                            Text(t(e.sw, e.en), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+suspend fun playEmoji(call: Call, tones: String) {
+    for (ch in tones) {
+        if (ch == ' ') { delay(250); continue }
+        call.playDtmfTone(ch)
+        delay(120)
+        call.stopDtmfTone()
+        delay(60)
+    }
+}
