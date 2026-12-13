@@ -118,8 +118,8 @@ object Notifier {
         post(ctx, ID_CALL, b.build())
     }
 
-    fun missed(ctx: Context, number: String?) {
-        val count = Prefs.int("missed_count") + 1
+    fun missed(ctx: Context, number: String?, systemCount: Int = -1) {
+        val count = if (systemCount > 0) systemCount else Prefs.int("missed_count") + 1
         Prefs.put("missed_count", count)
         val name = nameOf(ctx, number)
         val open = act(ctx, 6, Intent(ctx, MainActivity::class.java).putExtra("recents", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -144,5 +144,7 @@ object Notifier {
     fun cancelMissed(ctx: Context) {
         Prefs.put("missed_count", 0)
         NotificationManagerCompat.from(ctx).cancel(ID_MISSED)
+        // Futa pia hesabu ya mfumo ili arifa ijayo ianze upya
+        try { ctx.getSystemService(android.telecom.TelecomManager::class.java)?.cancelMissedCallsNotification() } catch (_: Exception) { }
     }
 }

@@ -3,7 +3,6 @@ package tz.mac.call
 import android.content.Intent
 import android.telecom.Call
 import android.telecom.CallAudioState
-import android.telecom.DisconnectCause
 import android.telecom.InCallService
 import android.telecom.TelecomManager
 
@@ -20,7 +19,7 @@ class MacInCallService : InCallService() {
                 Call.STATE_DISCONNECTED -> {
                     Effects.stopAlert()
                     val cause = call.details.disconnectCause
-                    if (cause != null && cause.code == DisconnectCause.MISSED) Notifier.missed(this@MacInCallService, call.number())
+                    // Arifa ya simu uliyokosa inatolewa na MissedCallReceiver (utaratibu wa mfumo) ili kuepuka marudio
                     if (Prefs.bool("vib_end")) Effects.vibrate(this@MacInCallService, 120)
                 }
                 else -> if (CallManager.ringing() == null) Notifier.ongoing(this@MacInCallService)
