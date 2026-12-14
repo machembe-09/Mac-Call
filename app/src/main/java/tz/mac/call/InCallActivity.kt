@@ -252,7 +252,6 @@ fun InCallScreen(act: InCallActivity) {
     val alive = top.any { it.st() != Call.STATE_DISCONNECTED }
     LaunchedEffect(alive) {
         if (!alive) {
-            delay(1600)
             if (CallManager.top().none { it.st() != Call.STATE_DISCONNECTED }) act.finish()
         }
     }
@@ -268,7 +267,8 @@ fun InCallScreen(act: InCallActivity) {
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(bg)).systemBarsPadding()) {
         if (primary == null) {
-            Text(t("Simu imekatika", "Call ended"), color = W, fontSize = 22.sp, modifier = Modifier.align(Alignment.Center))
+            // Hakuna simu — funga papo hapo bila kuonyesha "Simu imekatika"
+            LaunchedEffect(Unit) { act.finish() }
         } else Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (waiting != null) WaitingBanner(waiting, primary, act)
             if (held != null) HeldStrip(held)
