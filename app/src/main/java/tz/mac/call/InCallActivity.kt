@@ -142,19 +142,30 @@ class InCallActivity : ComponentActivity() {
         try { getSystemService(TelecomManager::class.java).silenceRinger() } catch (_: Exception) { }
     }
 
-    fun proximity(on: Boolean) {
+    /**
+     * useProximity=true: skrini izime KWA kitambuzi cha ukaribu pekee (shavu likifunika).
+     *   Hapa HATUshiki FLAG_KEEP_SCREEN_ON kwa sababu inagombana na proximity na kusababisha
+     *   skrini kuzimika hovyo.
+     * useProximity=false (spika, headphone, Bluetooth au simu haiendelei): skrini IBAKI wazi
+     *   ili uweze kubonyeza vitufe; hapa hatutumii proximity kabisa.
+     */
+    fun screenMode(useProximity: Boolean) {
         try {
             val pm = getSystemService(PowerManager::class.java)
-            if (on) {
+            if (useProximity) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (prox == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
                     prox = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "maccall:proximity").also { it.acquire(4 * 60 * 60 * 1000L) }
                 }
             } else {
                 prox?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
                 prox = null
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         } catch (_: Exception) { }
     }
+
+    fun proximity(on: Boolean) = screenMode(false)
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) &&
@@ -206,7 +217,11 @@ fun InCallScreen(act: InCallActivity) {
     val state = primary?.st()
     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     LaunchedEffect(state, route) {
-        act.proximity((state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING) && route == CallAudioState.ROUTE_EARPIECE)
+        // Tumia kitambuzi cha ukaribu (proximity) KWA sikio pekee — si kwa spika, headphone wala Bluetooth.
+        val useProx = Prefs.bool("proximity", true) &&
+            (state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING) &&
+            route == CallAudioState.ROUTE_EARPIECE
+        act.screenMode(useProx)
     }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(bg)).systemBarsPadding()) {

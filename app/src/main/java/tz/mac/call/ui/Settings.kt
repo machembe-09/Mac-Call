@@ -206,6 +206,11 @@ fun AccessibilityPage(nav: Nav) {
         item { SwitchItem(0, 3, t("Flash ikiita", "Flash when ringing"), t("Taa ya kamera inawaka-zima simu ikiingia", "Camera light blinks on incoming calls"), "flash", false, Icons.Filled.FlashOn) }
         item { SwitchItem(1, 3, t("Maandishi makubwa", "Large text"), t("Kwenye Mac-Call yote", "Across Mac-Call"), "large_text", false, Icons.Filled.TextFields) }
         item { SwitchItem(2, 3, t("Vitufe vya sauti vinyamazishe mlio", "Volume keys silence ringer"), t("Bonyeza kitufe cha sauti simu ikiita", "Press a volume key while ringing"), "vol_silence", true, Icons.Filled.VolumeOff) }
+        item { SectionTitle(t("Wakati wa simu", "During calls")) }
+        item { SwitchItem(0, 1, t("Zima skrini likifunikwa na shavu", "Turn screen off near the ear"),
+            t("Skrini izime kwa kitambuzi cha ukaribu wakati wa kuongea. Kama skrini inazimika hovyo hata bila kufunikwa, zima kipengele hiki.",
+              "Uses the proximity sensor while on a call. If your screen keeps turning off for no reason, switch this off."),
+            "proximity", true, Icons.Filled.ScreenLockPortrait) }
         item { SectionTitle(t("Za mfumo wa simu", "System settings")) }
         item {
             GroupItem(0, 2) {
