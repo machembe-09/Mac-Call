@@ -51,6 +51,7 @@ fun ringtoneName(ctx: Context, uri: String?): String {
 @Composable
 fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
     val ctx = LocalContext.current
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val contacts = Store.contacts.value
     val byKey = Store.byKey.value
@@ -103,7 +104,8 @@ fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
                     Avatar(title, contact?.photo, 104.dp, spam)
                     Spacer(Modifier.height(12.dp))
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    if (contact != null && main.isNotBlank()) Text(Fmt.number(main), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (contact != null && main.isNotBlank()) Text(Fmt.number(main), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clip16().clickable { copyNumber(ctx, clip, main) }.padding(horizontal = 6.dp, vertical = 2.dp))
                     if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val loc = saved ?: address
                     if (loc != null) {
@@ -142,6 +144,7 @@ fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
             if (main.isNotBlank()) {
                 item { SectionTitle(t("Chaguo", "Options")) }
                 val opts = buildList<Opt> {
+                    add(Opt(Icons.Filled.ContentCopy, t("Nakili namba", "Copy number"), { copyNumber(ctx, clip, main) }))
                     if (contact == null) add(Opt(Icons.Filled.PersonAdd, t("Ongeza kwenye anwani", "Add to contacts"), { safeStart(ctx, addContactIntent(main)) }))
                     add(Opt(Icons.Filled.Block, if (blocked) t("Ondoa kizuizi", "Unblock") else t("Zuia namba hii", "Block this number"),
                         { if (blocked) Blocker.unblock(ctx, main) else Blocker.block(ctx, main) }))

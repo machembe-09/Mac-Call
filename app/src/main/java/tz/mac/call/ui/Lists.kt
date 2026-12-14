@@ -238,6 +238,14 @@ fun MiniAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 fun Modifier.clip16(): Modifier = this.then(Modifier.clip(RoundedCornerShape(16.dp)))
 
+/** Nakili namba ya simu na onyesha ujumbe mfupi. */
+fun copyNumber(ctx: android.content.Context, clip: androidx.compose.ui.platform.ClipboardManager, number: String?) {
+    val n = number?.trim().orEmpty()
+    if (n.isBlank()) return
+    clip.setText(AnnotatedString(n))
+    Toast.makeText(ctx, t("Namba imenakiliwa", "Number copied"), Toast.LENGTH_SHORT).show()
+}
+
 /**
  * Inafunika mstari ili uweze kuuteleza: kulia kupiga simu, kushoto kwenda kwenye ujumbe (SMS).
  */
@@ -421,9 +429,10 @@ fun ContactsTab(nav: Nav) {
 @Composable
 fun ContactRow(c: Contact, nav: Nav, sub: String? = null) {
     val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
     SwipeRow(c.numbers.firstOrNull()) {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = { nav.push(Route.Detail(null, c.id)) }, onLongClick = { c.numbers.firstOrNull()?.let { CallUi.call(ctx, it) } })
+        Modifier.fillMaxWidth().combinedClickable(onClick = { nav.push(Route.Detail(null, c.id)) }, onLongClick = { copyNumber(ctx, clip, c.numbers.firstOrNull()) })
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -442,6 +451,7 @@ fun ContactRow(c: Contact, nav: Nav, sub: String? = null) {
 @Composable
 fun SearchResults(nav: Nav, query: String) {
     val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
     val contacts = Store.contacts.value
     val calls = Store.calls.value
     val byKey = Store.byKey.value
@@ -471,7 +481,7 @@ fun SearchResults(nav: Nav, query: String) {
         if (nMatches.isNotEmpty()) {
             item { GroupHeader(t("Kwenye kumbukumbu za simu", "In call history")) }
             items(nMatches, key = { "n${it.id}" }) { c ->
-                Row(Modifier.fillMaxWidth().clickable { nav.push(Route.Detail(c.number, null)) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { nav.push(Route.Detail(c.number, null)) }, onLongClick = { copyNumber(ctx, clip, c.number) }).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Avatar(null, null, 44.dp, Prefs.isSpam(c.number))
                     Spacer(Modifier.width(14.dp))
