@@ -75,7 +75,8 @@ val audioEmojis = listOf(
 )
 
 class InCallActivity : ComponentActivity() {
-    private var prox: PowerManager.WakeLock? = null
+    private var sm: android.hardware.SensorManager? = null
+    private var proxSensor: android.hardware.Sensor? = null
 
     private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startRecording()
@@ -149,20 +150,62 @@ class InCallActivity : ComponentActivity() {
      * useProximity=false (spika, headphone, Bluetooth au simu haiendelei): skrini IBAKI wazi
      *   ili uweze kubonyeza vitufe; hapa hatutumii proximity kabisa.
      */
-    fun screenMode(useProximity: Boolean) {
-        try {
-            val pm = getSystemService(PowerManager::class.java)
-            if (useProximity) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                if (prox == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
-                    prox = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "maccall:proximity").also { it.acquire(4 * 60 * 60 * 1000L) }
-                }
+    // Hali ya "shavu limefunika kioo" — skrini ya simu huangalia hii ili kuweka weusi na kuzuia kugusa.
+    val covered = androidx.compose.runtime.mutableStateOf(false)
+    private val proxHandler = Handler(Looper.getMainLooper())
+    private var proxActive = false
+    private val proxListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            if (!proxActive) return
+            val max = proxSensor?.maximumRange ?: 5f
+            val near = e.values.isNotEmpty() && e.values[0] >= 0f && e.values[0] < minOf(max, 5f)
+            if (near) {
+                // Lazima ikae karibu kwa muda mfupi kabla ya kuzima — kuepuka kuzimika hovyo
+                proxHandler.removeCallbacksAndMessages(null)
+                proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 400)
             } else {
-                prox?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
-                prox = null
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                proxHandler.removeCallbacksAndMessages(null)
+                setCovered(false)
             }
-        } catch (_: Exception) { }
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    private fun setCovered(v: Boolean) {
+        if (covered.value == v) return
+        covered.value = v
+        try {
+            val lp = window.attributes
+            lp.screenBrightness = if (v) 0.0f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * useProximity=true: tunasoma kitambuzi chetu wenyewe. Skrini IKAA WAZI (KEEP_SCREEN_ON),
+     *   na inakuwa nyeusi + haipokei kugusa TU shavu linapofunika kioo kwa zaidi ya sekunde.
+     *   Hii inaepuka hitilafu ya mfumo iliyokuwa inazimisha skrini hovyo.
+     * useProximity=false: skrini inabaki wazi kabisa (spika, headphone, Bluetooth, au simu haiendelei).
+     */
+    fun screenMode(useProximity: Boolean) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (sm == null) {
+            sm = getSystemService(android.hardware.SensorManager::class.java)
+            proxSensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
+        }
+        if (useProximity && proxSensor != null) {
+            if (!proxActive) {
+                proxActive = true
+                try { sm?.registerListener(proxListener, proxSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) } catch (_: Exception) {}
+            }
+        } else {
+            if (proxActive) {
+                proxActive = false
+                try { sm?.unregisterListener(proxListener) } catch (_: Exception) {}
+            }
+            proxHandler.removeCallbacksAndMessages(null)
+            setCovered(false)
+        }
     }
 
     fun proximity(on: Boolean) = screenMode(false)
@@ -176,7 +219,9 @@ class InCallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        proximity(false)
+        proxActive = false
+        try { sm?.unregisterListener(proxListener) } catch (_: Exception) {}
+        proxHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -246,6 +291,12 @@ fun InCallScreen(act: InCallActivity) {
                 RoundButton(Icons.Filled.CallEnd, BrandRed, null, size = 74) { primary.disconnect() }
             }
             Spacer(Modifier.height(28.dp))
+        }
+
+        // Shavu likifunika kioo: weusi kamili + zuia kugusa kwa bahati mbaya
+        if (act.covered.value) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } } })
         }
     }
 
