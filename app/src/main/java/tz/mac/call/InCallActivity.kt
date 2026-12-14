@@ -160,14 +160,10 @@ class InCallActivity : ComponentActivity() {
             if (!proxActive) return
             val max = proxSensor?.maximumRange ?: 5f
             val near = e.values.isNotEmpty() && e.values[0] >= 0f && e.values[0] < minOf(max, 5f)
-            if (near) {
-                // Lazima ikae karibu kwa muda mfupi kabla ya kuzima — kuepuka kuzimika hovyo
-                proxHandler.removeCallbacksAndMessages(null)
-                proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 400)
-            } else {
-                proxHandler.removeCallbacksAndMessages(null)
-                setCovered(false)
-            }
+            // Hysteresis: lazima ikae imara kabla ya kubadili, ili kelele za kitambuzi zisitetemeshe skrini.
+            proxHandler.removeCallbacksAndMessages(null)
+            if (near) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 600)
+            else proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 250)
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
     }
@@ -264,8 +260,8 @@ fun InCallScreen(act: InCallActivity) {
     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     LaunchedEffect(state, route) {
         // Tumia kitambuzi cha ukaribu (proximity) KWA sikio pekee — si kwa spika, headphone wala Bluetooth.
-        val useProx = Prefs.bool("proximity", true) &&
-            (state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING) &&
+        val useProx = Prefs.bool("proximity", false) &&
+            state == Call.STATE_ACTIVE &&
             route == CallAudioState.ROUTE_EARPIECE
         act.screenMode(useProx)
     }
