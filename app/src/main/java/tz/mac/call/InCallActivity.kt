@@ -157,24 +157,28 @@ class InCallActivity : ComponentActivity() {
     val covered = androidx.compose.runtime.mutableStateOf(false)
     private val proxHandler = Handler(Looper.getMainLooper())
     private var proxActive = false
-    // Lazima tuone hali ya "mbali" (unaiangalia simu) kabla hatujaruhusu kuzima.
-    // Hii inazuia tatizo la usiku ambapo kitambuzi huripoti "karibu" kwa uongo tangu mwanzo.
-    private var sawFar = false
+    // Mtumiaji akizima kitambuzi kwa simu hii (kwa kubonyeza volume skrini ikiwa nyeusi), kinakaa kimezimwa.
+    private var proxDisabled = false
     private val proxListener = object : android.hardware.SensorEventListener {
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
             if (!proxActive) return
             val max = proxSensor?.maximumRange ?: 5f
             val near = e.values.isNotEmpty() && e.values[0] >= 0f && e.values[0] < minOf(max, 5f)
             proxHandler.removeCallbacksAndMessages(null)
-            if (near) {
-                // Zima tu kama tulishaona "mbali" kwanza (vinginevyo ni kitambuzi chenye hitilafu/giza)
-                if (sawFar) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 500)
-            } else {
-                sawFar = true
-                proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 200)
-            }
+            if (near) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 400)
+            else proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 150)
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    /** Zima kitambuzi kwa simu hii na amsha skrini — njia ya kutoroka skrini ikikwama nyeusi. */
+    private fun disableProximityForCall() {
+        proxDisabled = true
+        proxActive = false
+        try { sm?.unregisterListener(proxListener) } catch (_: Exception) {}
+        proxHandler.removeCallbacksAndMessages(null)
+        setCovered(false)
+        android.widget.Toast.makeText(this, t("Kitambuzi kimezimwa kwa simu hii — skrini itabaki wazi", "Sensor off for this call — screen stays on"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun setCovered(v: Boolean) {
@@ -207,11 +211,10 @@ class InCallActivity : ComponentActivity() {
             sm = getSystemService(android.hardware.SensorManager::class.java)
             proxSensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
         }
-        if (useProximity && proxSensor != null) {
+        if (useProximity && proxSensor != null && !proxDisabled) {
             if (!proxActive) {
                 proxActive = true
-                sawFar = false
-                try { sm?.registerListener(proxListener, proxSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) } catch (_: Exception) {}
+                try { sm?.registerListener(proxListener, proxSensor, android.hardware.SensorManager.SENSOR_DELAY_UI) } catch (_: Exception) {}
             }
         } else {
             if (proxActive) {
@@ -226,9 +229,11 @@ class InCallActivity : ComponentActivity() {
     fun proximity(on: Boolean) = screenMode(false)
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) &&
-            CallManager.ringing() != null && Prefs.bool("vol_silence", true)) {
-            silence(); return true
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            // Simu inaita: nyamazisha mlio
+            if (CallManager.ringing() != null && Prefs.bool("vol_silence", true)) { silence(); return true }
+            // Skrini imekuwa nyeusi na kitambuzi (hasa usiku ikikwama): amsha na zima kitambuzi kwa simu hii
+            if (covered.value) { disableProximityForCall(); return true }
         }
         return super.onKeyDown(keyCode, event)
     }
