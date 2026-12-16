@@ -28,6 +28,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -341,11 +342,16 @@ fun CallerBlock(call: Call, compact: Boolean) {
     val ctx = LocalContext.current
     val number = call.number()
     val conf = call.isConf()
-    val hidden = number == null || call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
-    val data by produceState<CallerData?>(null, number) { value = withContext(Dispatchers.IO) { loadCaller(ctx, number) } }
+    // Namba ya Private (Mac - SMS): "Private" tu — bila jina, namba, mahali wala historia
+    val priv = remember(number) { PrivateBridge.isPrivate(ctx, number) }
+    val hidden = priv || number == null || call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
+    val data by produceState<CallerData?>(null, number, priv) {
+        value = if (priv) null else withContext(Dispatchers.IO) { loadCaller(ctx, number) }
+    }
     val d = data
     val name = when {
         conf -> t("Simu ya kikundi", "Conference call") + " (${call.children.size})"
+        priv -> PrivateBridge.LABEL
         hidden -> t("Namba iliyofichwa", "Private number")
         else -> d?.hit?.name ?: Fmt.number(number ?: "")
     }
@@ -356,7 +362,7 @@ fun CallerBlock(call: Call, compact: Boolean) {
             Spacer(Modifier.height(16.dp))
         }
         Text(name, color = W, fontSize = if (name.length > 18) 26.sp else 32.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (d?.hit != null && number != null) Text(Fmt.number(number), color = W70, fontSize = 16.sp)
+        if (!priv && d?.hit != null && number != null) Text(Fmt.number(number), color = W70, fontSize = 16.sp)
         if (showId && !hidden && !conf && d != null) {
             d.loc?.let { l ->
                 Spacer(Modifier.height(4.dp))
@@ -424,6 +430,8 @@ fun RoundButton(icon: ImageVector, color: Color, label: String?, size: Int = 72,
 
 @Composable
 fun RingingControls(call: Call, act: InCallActivity, onQuick: () -> Unit) {
+    val ctx = LocalContext.current
+    if (remember(call) { PrivateBridge.isPrivate(ctx, call.number()) }) { PrivateRingControls(call, act); return }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         RoundButton(Icons.Filled.Sms, Glass, t("Jibu kwa ujumbe", "Reply with SMS"), size = 54, onClick = onQuick)
         RoundButton(Icons.Filled.NotificationsOff, Glass, t("Nyamazisha", "Silence"), size = 54) { act.silence() }
@@ -433,6 +441,28 @@ fun RingingControls(call: Call, act: InCallActivity, onQuick: () -> Unit) {
     else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         RoundButton(Icons.Filled.CallEnd, BrandRed, t("Kataa", "Decline"), size = 76) { act.decline(call) }
         RoundButton(Icons.Filled.Call, CallGreen, t("Pokea", "Answer"), size = 76) { act.answer(call) }
+    }
+}
+
+/**
+ * Simu ya namba ya Private: kitufe kimoja tu.
+ * Gusa MARA MBILI = pokea · Gusa MARA MOJA = kata.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun PrivateRingControls(call: Call, act: InCallActivity) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        RoundButton(Icons.Filled.NotificationsOff, Glass, t("Nyamazisha", "Silence"), size = 54) { act.silence() }
+    }
+    Spacer(Modifier.height(28.dp))
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(84.dp).clip(CircleShape).background(CallGreen)
+                .combinedClickable(onClick = { act.decline(call) }, onDoubleClick = { act.answer(call) }),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Call, null, tint = W, modifier = Modifier.size(36.dp))
+        }
     }
 }
 
@@ -511,7 +541,7 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
         add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
             if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
-        call.number()?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }
+        call.number()?.takeIf { !PrivateBridge.isPrivate(act, it) }?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }
     }
     btns.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -575,7 +605,9 @@ fun WaitingBanner(ring: Call, active: Call, act: InCallActivity) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val n = ring.number()
-    val name by produceState(n?.let { Fmt.number(it) } ?: t("Namba iliyofichwa", "Private number"), n) {
+    val privW = remember(n) { PrivateBridge.isPrivate(ctx, n) }
+    val name by produceState(if (privW) PrivateBridge.LABEL else n?.let { Fmt.number(it) } ?: t("Namba iliyofichwa", "Private number"), n) {
+        if (privW) return@produceState
         withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it }
     }
     Surface(color = W, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -598,7 +630,10 @@ fun WaitingBanner(ring: Call, active: Call, act: InCallActivity) {
 fun HeldStrip(held: Call) {
     val ctx = LocalContext.current
     val n = held.number()
-    val name by produceState(n?.let { Fmt.number(it) } ?: "", n) { withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it } }
+    val privH = remember(n) { PrivateBridge.isPrivate(ctx, n) }
+    val name by produceState(if (privH) PrivateBridge.LABEL else n?.let { Fmt.number(it) } ?: "", n) {
+        if (!privH) withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it }
+    }
     Surface(color = Glass, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { held.unhold() }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.PhonePaused, null, tint = Gold)

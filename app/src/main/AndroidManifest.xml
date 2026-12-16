@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <queries>
+        <!-- Kuuliza Mac - SMS kama namba iko Private -->
+        <package android:name="tz.mac.sms" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

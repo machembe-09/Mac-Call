@@ -34,6 +34,9 @@ class MacInCallService : InCallService() {
         CallManager.add(call)
         call.registerCallback(stateCb)
 
+        // Jua mapema kama namba iko Private (skrini na arifa zitaonyesha "Private" tu)
+        call.number()?.let { PrivateBridge.isPrivate(this, it) }
+
         if (call.st() == Call.STATE_RINGING) {
             val hidden = call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
             if (Screening.shouldBlock(this, call.number(), hidden)) {
@@ -60,6 +63,11 @@ class MacInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(stateCb)
         CallManager.remove(call)
+        // Simu ya namba ya Private ikiisha: ondoa namba yake kwenye kumbukumbu za simu (ibaki "Private")
+        call.number()?.takeIf { PrivateBridge.isPrivate(this, it) }?.let { n ->
+            val app = applicationContext
+            Thread { try { Thread.sleep(2500) } catch (_: Exception) { }; PrivateBridge.hideInSystemLog(app, n); Repo.bump() }.start()
+        }
         if (CallManager.top().isEmpty()) {
             Recorder.stop(this)
             Notifier.cancelCall(this)

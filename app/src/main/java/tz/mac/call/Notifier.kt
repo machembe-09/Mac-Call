@@ -51,7 +51,8 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun nameOf(ctx: Context, number: String?): String =
-        Repo.lookup(ctx, number)?.name ?: number ?: t("Namba iliyofichwa", "Private number")
+        if (PrivateBridge.isPrivate(ctx, number)) PrivateBridge.LABEL
+        else Repo.lookup(ctx, number)?.name ?: number ?: t("Namba iliyofichwa", "Private number")
 
     fun incoming(ctx: Context, call: Call) {
         val number = call.number()
@@ -62,6 +63,22 @@ object Notifier {
         val full = act(ctx, 1, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
         val answer = act(ctx, 2, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("action", "answer"))
         val decline = bc(ctx, 3, CallActionReceiver.DECLINE)
+        // Namba ya Private: "Private" tu, bila namba/mahali, na bila kitufe cha kupokea kwa mguso mmoja
+        // (kupokea ni kwa kubonyeza mara mbili kwenye skrini ya simu)
+        if (PrivateBridge.isPrivate(ctx, number)) {
+            post(ctx, ID_CALL, NotificationCompat.Builder(ctx, CH_IN)
+                .setSmallIcon(R.drawable.ic_stat_call)
+                .setContentTitle(PrivateBridge.LABEL)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setOngoing(true)
+                .setColor(BLUE)
+                .setFullScreenIntent(full, true)
+                .setContentIntent(full)
+                .addAction(0, t("Kataa", "Decline"), decline)
+                .build())
+            return
+        }
         fun base() = NotificationCompat.Builder(ctx, CH_IN)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(name)
@@ -133,7 +150,7 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(open)
             .setDeleteIntent(bc(ctx, 9, CallActionReceiver.CLEAR_MISSED))
-        if (!number.isNullOrBlank()) {
+        if (!number.isNullOrBlank() && !PrivateBridge.isPrivate(ctx, number)) {
             b.addAction(0, t("Mpigie", "Call back"), bc(ctx, 7, CallActionReceiver.CALLBACK, number))
             b.addAction(0, t("Tuma SMS", "Message"), act(ctx, 8, Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(number)))))
         }

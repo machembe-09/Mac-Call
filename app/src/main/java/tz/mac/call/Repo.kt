@@ -53,6 +53,14 @@ object Repo {
                 }
             }
         } catch (_: Exception) { }
+        // Namba za Private (Mac - SMS): ficha namba na jina; ziondoe pia kwenye kumbukumbu za mfumo
+        val priv = PrivateBridge.privateKeys(ctx, out.map { it.number })
+        if (priv.isNotEmpty()) {
+            priv.forEach { k -> PrivateBridge.hideInSystemLog(ctx, k) }
+            for (i in out.indices) {
+                if (Prefs.key(out[i].number) in priv) out[i] = out[i].copy(number = "", name = PrivateBridge.LABEL, photo = null)
+            }
+        }
         return out
     }
 
