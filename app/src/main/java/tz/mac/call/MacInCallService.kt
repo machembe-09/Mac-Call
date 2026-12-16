@@ -64,15 +64,28 @@ class MacInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(stateCb)
         CallManager.remove(call)
-        // Simu ya Private uliyoikosa (haikupokelewa wala kukatwa na wewe): iandike kwenye Private ya Mac - SMS
-        try {
-            if (call.details.disconnectCause?.code == android.telecom.DisconnectCause.MISSED)
-                PrivateBridge.recordMissed(this, call.number())
-        } catch (_: Exception) { }
-        // Simu ya namba ya Private ikiisha: ondoa namba yake kwenye kumbukumbu za simu (ibaki "Private")
+        // Simu ya namba ya Private: andika taarifa yake Mac - SMS Private, kisha ifute KABISA kwenye call logs.
         call.number()?.takeIf { PrivateBridge.isPrivate(this, it) }?.let { n ->
             val app = applicationContext
-            Thread { try { Thread.sleep(2500) } catch (_: Exception) { }; PrivateBridge.hideInSystemLog(app, n); Store.bump() }.start()
+            try {
+                val cause = call.details.disconnectCause?.code
+                val answered = call.details.connectTimeMillis > 0
+                val outgoing = call.details.callDirection == Call.Details.DIRECTION_OUTGOING
+                val kind = when {
+                    cause == android.telecom.DisconnectCause.MISSED -> "missed"
+                    !answered && !outgoing -> "declined"
+                    outgoing -> "outgoing"
+                    else -> "incoming"
+                }
+                PrivateBridge.recordCall(this, n, kind)
+            } catch (_: Exception) { }
+            // Futa baada ya muda mfupi (mfumo huandika mstari simu inapoisha), na tena kuhakikisha
+            Thread {
+                try { Thread.sleep(2500) } catch (_: Exception) { }
+                PrivateBridge.deleteFromSystemLog(app, n); Store.bump()
+                try { Thread.sleep(3000) } catch (_: Exception) { }
+                PrivateBridge.deleteFromSystemLog(app, n); Store.bump()
+            }.start()
         }
         if (CallManager.top().isEmpty()) {
             Recorder.stop(this)

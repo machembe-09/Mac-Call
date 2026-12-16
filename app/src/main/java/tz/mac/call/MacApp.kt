@@ -7,5 +7,8 @@ class MacApp : Application() {
         super.onCreate()
         Prefs.init(this)
         Notifier.channels(this)
+        // Safisha mistari ya zamani iliyowahi kuandikwa "Private" kwenye call logs
+        val app = applicationContext
+        Thread { try { PrivateBridge.purgePrivateRows(app) } catch (_: Exception) { } }.start()
     }
 }

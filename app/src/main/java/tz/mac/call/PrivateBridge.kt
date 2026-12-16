@@ -50,6 +50,9 @@ object PrivateBridge {
     /** Simu ya Private uliyoikosa (hukupokea wala hukuikata). */
     fun recordMissed(ctx: Context, number: String?) = record(ctx, number, "missed")
 
+    /** Taarifa yoyote ya simu ya Private (incoming, outgoing) iandikwe Mac - SMS Private. */
+    fun recordCall(ctx: Context, number: String?, kind: String) = record(ctx, number, kind)
+
     private fun record(ctx: Context, number: String?, kind: String) {
         if (number.isNullOrBlank() || !isPrivate(ctx, number)) return
         val app = ctx.applicationContext
@@ -62,29 +65,23 @@ object PrivateBridge {
     }
 
     /**
-     * Huondoa namba (na jina) kwenye kumbukumbu za simu za mfumo kwa namba hii,
-     * ili app nyingine nazo zionyeshe "Private" tu bila namba.
+     * Huondoa KABISA kumbukumbu za simu za mfumo za namba hii (hazionekani popote kwenye call logs).
+     * Taarifa za simu hii zinabaki kwenye mazungumzo ya Private ya Mac - SMS pekee.
      */
-    fun hideInSystemLog(ctx: Context, number: String) {
+    fun deleteFromSystemLog(ctx: Context, number: String) {
         val k = Prefs.key(number)
         if (k.length < 6) return
-        val sel = "${Calls.NUMBER} LIKE ?"
-        val args = arrayOf("%$k")
-        val full = ContentValues().apply {
-            put(Calls.NUMBER, ""); put(Calls.CACHED_NAME, LABEL)
-            put(Calls.NUMBER_PRESENTATION, Calls.PRESENTATION_RESTRICTED)
-            putNull(Calls.CACHED_NUMBER_LABEL); put(Calls.CACHED_NUMBER_TYPE, 0)
-            putNull(Calls.CACHED_LOOKUP_URI); putNull(Calls.CACHED_FORMATTED_NUMBER)
-            putNull(Calls.CACHED_NORMALIZED_NUMBER); putNull(Calls.CACHED_MATCHED_NUMBER)
-            put(Calls.CACHED_PHOTO_ID, 0); putNull(Calls.CACHED_PHOTO_URI); putNull(Calls.GEOCODED_LOCATION)
-        }
-        try { ctx.contentResolver.update(Calls.CONTENT_URI, full, sel, args) } catch (_: Exception) {
-            try {
-                ctx.contentResolver.update(Calls.CONTENT_URI, ContentValues().apply {
-                    put(Calls.NUMBER, ""); put(Calls.CACHED_NAME, LABEL)
-                    put(Calls.NUMBER_PRESENTATION, Calls.PRESENTATION_RESTRICTED)
-                }, sel, args)
-            } catch (_: Exception) { }
-        }
+        try { ctx.contentResolver.delete(Calls.CONTENT_URI, "${Calls.NUMBER} LIKE ?", arrayOf("%$k")) } catch (_: Exception) { }
+    }
+
+    /**
+     * Husafisha mistari ya zamani iliyowahi kuwekwa alama "Private" (bila namba) kwenye call logs,
+     * ili neno "Private" lisibaki kabisa.
+     */
+    fun purgePrivateRows(ctx: Context) {
+        try {
+            ctx.contentResolver.delete(Calls.CONTENT_URI,
+                "${Calls.CACHED_NAME} = ? AND (${Calls.NUMBER} IS NULL OR ${Calls.NUMBER} = '')", arrayOf(LABEL))
+        } catch (_: Exception) { }
     }
 }
