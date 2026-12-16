@@ -157,39 +157,24 @@ class InCallActivity : ComponentActivity() {
     val covered = androidx.compose.runtime.mutableStateOf(false)
     private val proxHandler = Handler(Looper.getMainLooper())
     private var proxActive = false
+    // Lazima tuone hali ya "mbali" (unaiangalia simu) kabla hatujaruhusu kuzima.
+    // Hii inazuia tatizo la usiku ambapo kitambuzi huripoti "karibu" kwa uongo tangu mwanzo.
+    private var sawFar = false
     private val proxListener = object : android.hardware.SensorEventListener {
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
             if (!proxActive) return
             val max = proxSensor?.maximumRange ?: 5f
             val near = e.values.isNotEmpty() && e.values[0] >= 0f && e.values[0] < minOf(max, 5f)
-            // Hysteresis: lazima ikae imara kabla ya kubadili, ili kelele za kitambuzi zisitetemeshe skrini.
             proxHandler.removeCallbacksAndMessages(null)
-            if (near) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 600)
-            else proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 250)
+            if (near) {
+                // Zima tu kama tulishaona "mbali" kwanza (vinginevyo ni kitambuzi chenye hitilafu/giza)
+                if (sawFar) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 500)
+            } else {
+                sawFar = true
+                proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 200)
+            }
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
-    }
-
-    /**
-     * Njia rasmi ya Android: shavu likifunika kitambuzi, MFUMO unazima skrini kabisa
-     * na kuzuia kila mguso — pamoja na kushusha sehemu ya juu (Flight mode n.k.).
-     */
-    private var proxLock: android.os.PowerManager.WakeLock? = null
-
-    @android.annotation.SuppressLint("WakelockTimeout")
-    private fun holdProximityLock(on: Boolean) {
-        try {
-            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
-            if (on) {
-                if (proxLock == null && pm.isWakeLockLevelSupported(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
-                    proxLock = pm.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "MacCall:proximity")
-                }
-                proxLock?.let { if (!it.isHeld) it.acquire() }
-            } else {
-                // Subiri simu iondolewe sikioni kabla skrini haijawaka (isiwake ikiwa bado sikioni)
-                proxLock?.let { if (it.isHeld) it.release(android.os.PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
-            }
-        } catch (_: Exception) { }
     }
 
     private fun setCovered(v: Boolean) {
@@ -222,11 +207,10 @@ class InCallActivity : ComponentActivity() {
             sm = getSystemService(android.hardware.SensorManager::class.java)
             proxSensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
         }
-        // Kinga kuu: mfumo unazima skrini kabisa (simu sikioni tu)
-        holdProximityLock(useProximity)
         if (useProximity && proxSensor != null) {
             if (!proxActive) {
                 proxActive = true
+                sawFar = false
                 try { sm?.registerListener(proxListener, proxSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) } catch (_: Exception) {}
             }
         } else {
@@ -250,7 +234,6 @@ class InCallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        try { proxLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         proxActive = false
         try { sm?.unregisterListener(proxListener) } catch (_: Exception) {}
         proxHandler.removeCallbacksAndMessages(null)

@@ -99,6 +99,30 @@ object Effects {
         try { vibrator(ctx).vibrate(VibrationEffect.createWaveform(pattern, -1)) } catch (_: Exception) { }
     }
 
+    /**
+     * Mtetemo wa "simu imepokelewa" — mitetemo miwili yenye nguvu kamili.
+     * Hujaribu njia kadhaa ili ufanye kazi kwenye simu nyingi, hata wakati wa simu.
+     */
+    fun vibrateConnected(ctx: Context) {
+        try {
+            val v = vibrator(ctx)
+            if (!v.hasVibrator()) return
+            // Nguvu kamili: washa-zima-washa
+            val timings = longArrayOf(0, 120, 120, 120)
+            val amplitudes = intArrayOf(0, 255, 0, 255)
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val effect = try { VibrationEffect.createWaveform(timings, amplitudes, -1) }
+            catch (_: Exception) { VibrationEffect.createWaveform(timings, -1) }
+            @Suppress("DEPRECATION")
+            v.vibrate(effect, attrs)
+        } catch (_: Exception) {
+            try { vibrator(ctx).vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_: Exception) { }
+        }
+    }
+
     fun toneFor(c: Char): Int = when (c) {
         '0' -> ToneGenerator.TONE_DTMF_0; '1' -> ToneGenerator.TONE_DTMF_1; '2' -> ToneGenerator.TONE_DTMF_2
         '3' -> ToneGenerator.TONE_DTMF_3; '4' -> ToneGenerator.TONE_DTMF_4; '5' -> ToneGenerator.TONE_DTMF_5
