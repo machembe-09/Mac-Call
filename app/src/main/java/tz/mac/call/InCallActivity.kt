@@ -310,9 +310,9 @@ fun InCallScreen(act: InCallActivity) {
             if (waiting != null) WaitingBanner(waiting, primary, act)
             if (held != null) HeldStrip(held)
             Spacer(Modifier.height(20.dp))
-            StatusLine(primary)
+            StatusLine(primary, state ?: -1)
             Spacer(Modifier.height(18.dp))
-            CallerBlock(primary, compact = keypad)
+            CallerBlock(primary, compact = keypad, state = state ?: -1)
             Spacer(Modifier.weight(1f))
             when (state) {
                 Call.STATE_RINGING -> RingingControls(primary, act) { quick = true }
@@ -339,11 +339,11 @@ fun InCallScreen(act: InCallActivity) {
 }
 
 @Composable
-fun StatusLine(call: Call) {
+fun StatusLine(call: Call, state: Int) {
     val ctx = LocalContext.current
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
     val sim = remember(call) { Dialer.simLabel(ctx, call.details.accountHandle) }
-    val st = call.st()
+    val st = state
     val text = when (st) {
         Call.STATE_RINGING -> t("Simu inaingia", "Incoming call")
         Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_NEW -> t("Inapiga…", "Calling…")
@@ -374,7 +374,7 @@ fun loadCaller(ctx: android.content.Context, number: String?): CallerData {
 }
 
 @Composable
-fun CallerBlock(call: Call, compact: Boolean) {
+fun CallerBlock(call: Call, compact: Boolean, state: Int) {
     val ctx = LocalContext.current
     val number = call.number()
     val conf = call.isConf()
@@ -383,7 +383,8 @@ fun CallerBlock(call: Call, compact: Boolean) {
     // Simu ya Private: jina linaonekana TU baada ya kuipokea (maongezi yameanza).
     // Ikikatwa bila kupokelewa, inabaki "Private" muda wote.
     var answered by remember(call) { mutableStateOf(false) }
-    if (call.st() == Call.STATE_ACTIVE) answered = true
+    // "state" inapitishwa kutoka juu ili sehemu hii ijisasishe simu ikipokelewa
+    if (state == Call.STATE_ACTIVE || call.st() == Call.STATE_ACTIVE) answered = true
     val priv = privNumber && !answered
     val hidden = priv || number == null || call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
     val data by produceState<CallerData?>(null, number, priv) {
