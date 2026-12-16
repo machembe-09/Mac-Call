@@ -45,12 +45,17 @@ object PrivateBridge {
     }
 
     /** Simu ya Private uliyoikata: iandikwe kwenye mazungumzo ya Private ya Mac - SMS. */
-    fun recordDeclined(ctx: Context, number: String?) {
+    fun recordDeclined(ctx: Context, number: String?) = record(ctx, number, "declined")
+
+    /** Simu ya Private uliyoikosa (hukupokea wala hukuikata). */
+    fun recordMissed(ctx: Context, number: String?) = record(ctx, number, "missed")
+
+    private fun record(ctx: Context, number: String?, kind: String) {
         if (number.isNullOrBlank() || !isPrivate(ctx, number)) return
         val app = ctx.applicationContext
         Thread {
             try {
-                app.contentResolver.insert(Uri.parse("content://tz.mac.sms.privatecheck/declined"),
+                app.contentResolver.insert(Uri.parse("content://tz.mac.sms.privatecheck/$kind"),
                     ContentValues().apply { put("n", number); put("date", System.currentTimeMillis()) })
             } catch (_: Exception) { }
         }.start()

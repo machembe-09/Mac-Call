@@ -63,6 +63,11 @@ class MacInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(stateCb)
         CallManager.remove(call)
+        // Simu ya Private uliyoikosa (haikupokelewa wala kukatwa na wewe): iandike kwenye Private ya Mac - SMS
+        try {
+            if (call.details.disconnectCause?.code == android.telecom.DisconnectCause.MISSED)
+                PrivateBridge.recordMissed(this, call.number())
+        } catch (_: Exception) { }
         // Simu ya namba ya Private ikiisha: ondoa namba yake kwenye kumbukumbu za simu (ibaki "Private")
         call.number()?.takeIf { PrivateBridge.isPrivate(this, it) }?.let { n ->
             val app = applicationContext
