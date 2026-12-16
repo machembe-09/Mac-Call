@@ -170,9 +170,39 @@ class InCallActivity : ComponentActivity() {
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
     }
 
+    /**
+     * Njia rasmi ya Android: shavu likifunika kitambuzi, MFUMO unazima skrini kabisa
+     * na kuzuia kila mguso — pamoja na kushusha sehemu ya juu (Flight mode n.k.).
+     */
+    private var proxLock: android.os.PowerManager.WakeLock? = null
+
+    @android.annotation.SuppressLint("WakelockTimeout")
+    private fun holdProximityLock(on: Boolean) {
+        try {
+            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
+            if (on) {
+                if (proxLock == null && pm.isWakeLockLevelSupported(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                    proxLock = pm.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "MacCall:proximity")
+                }
+                proxLock?.let { if (!it.isHeld) it.acquire() }
+            } else {
+                // Subiri simu iondolewe sikioni kabla skrini haijawaka (isiwake ikiwa bado sikioni)
+                proxLock?.let { if (it.isHeld) it.release(android.os.PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
+            }
+        } catch (_: Exception) { }
+    }
+
     private fun setCovered(v: Boolean) {
         if (covered.value == v) return
         covered.value = v
+        // Ficha sehemu ya juu/chini ya simu wakati shavu limefunika (kinga ya ziada)
+        try {
+            val ctl = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
+            if (v) {
+                ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            } else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        } catch (_: Exception) {}
         try {
             val lp = window.attributes
             lp.screenBrightness = if (v) 0.0f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -192,6 +222,8 @@ class InCallActivity : ComponentActivity() {
             sm = getSystemService(android.hardware.SensorManager::class.java)
             proxSensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY)
         }
+        // Kinga kuu: mfumo unazima skrini kabisa (simu sikioni tu)
+        holdProximityLock(useProximity)
         if (useProximity && proxSensor != null) {
             if (!proxActive) {
                 proxActive = true
@@ -218,6 +250,7 @@ class InCallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try { proxLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         proxActive = false
         try { sm?.unregisterListener(proxListener) } catch (_: Exception) {}
         proxHandler.removeCallbacksAndMessages(null)
@@ -261,8 +294,10 @@ fun InCallScreen(act: InCallActivity) {
     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     LaunchedEffect(state, route) {
         // Tumia kitambuzi cha ukaribu (proximity) KWA sikio pekee — si kwa spika, headphone wala Bluetooth.
+        // Pia wakati simu inaunganishwa (unapiga, inaita upande wa pili) — tayari iko sikioni
         val useProx = Prefs.bool("proximity", true) &&
-            state == Call.STATE_ACTIVE &&
+            (state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING ||
+                state == Call.STATE_PULLING_CALL) &&
             route == CallAudioState.ROUTE_EARPIECE
         act.screenMode(useProx)
     }
