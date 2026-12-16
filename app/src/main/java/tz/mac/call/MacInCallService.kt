@@ -13,7 +13,8 @@ class MacInCallService : InCallService() {
             when (state) {
                 Call.STATE_ACTIVE -> {
                     Effects.stopAlert()
-                    if (Prefs.bool("vib_connect", true)) Effects.vibrate(this@MacInCallService, 60)
+                    // Mitetemo miwili mifupi kuonyesha simu imepokelewa (unapompigia mtu au unapopokea)
+                    if (Prefs.bool("vib_connect", true)) Effects.vibratePattern(this@MacInCallService, longArrayOf(0, 90, 100, 90))
                     Notifier.ongoing(this@MacInCallService)
                 }
                 Call.STATE_DISCONNECTED -> {

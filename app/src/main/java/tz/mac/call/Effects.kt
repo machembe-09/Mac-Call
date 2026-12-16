@@ -86,13 +86,17 @@ object Effects {
         }
     }
 
+    private fun vibrator(ctx: Context): Vibrator = if (Build.VERSION.SDK_INT >= 31)
+        ctx.getSystemService(VibratorManager::class.java).defaultVibrator
+    else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
+
     fun vibrate(ctx: Context, ms: Long) {
-        try {
-            val v: Vibrator = if (Build.VERSION.SDK_INT >= 31)
-                ctx.getSystemService(VibratorManager::class.java).defaultVibrator
-            else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
-            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-        } catch (_: Exception) { }
+        try { vibrator(ctx).vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_: Exception) { }
+    }
+
+    /** Mtetemo wa mfululizo — mfano mitetemo miwili kuonyesha simu imepokelewa. */
+    fun vibratePattern(ctx: Context, pattern: LongArray) {
+        try { vibrator(ctx).vibrate(VibrationEffect.createWaveform(pattern, -1)) } catch (_: Exception) { }
     }
 
     fun toneFor(c: Char): Int = when (c) {

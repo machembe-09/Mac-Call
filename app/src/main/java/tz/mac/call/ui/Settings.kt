@@ -431,7 +431,7 @@ fun SoundsPage(nav: Nav) {
         item { SwitchItem(0, 2, t("Milio ya vitufe", "Dialpad tones"), null, "dial_tones", true) }
         item { SwitchItem(1, 2, t("Mtetemo ukibonyeza", "Vibrate on tap"), null, "dial_haptic", true) }
         item { SectionTitle(t("Wakati wa simu", "During calls")) }
-        item { SwitchItem(0, 2, t("Tetemeka simu ikipokelewa", "Vibrate when call connects"), t("Unajua upande wa pili umepokea", "Know when they pick up"), "vib_connect", true) }
+        item { SwitchItem(0, 2, t("Tetemeka simu ikipokelewa", "Vibrate when call connects"), t("Mitetemo miwili simu inapopokelewa — ukimpigia mtu akipokea, au wewe ukipokea", "Two short buzzes when the call is answered — by them or by you"), "vib_connect", true) }
         item { SwitchItem(1, 2, t("Tetemeka simu ikikatika", "Vibrate when call ends"), null, "vib_end", false) }
     }
 }
