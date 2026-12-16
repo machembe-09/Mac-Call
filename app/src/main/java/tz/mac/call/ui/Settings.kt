@@ -208,9 +208,9 @@ fun AccessibilityPage(nav: Nav) {
         item { SwitchItem(2, 3, t("Vitufe vya sauti vinyamazishe mlio", "Volume keys silence ringer"), t("Bonyeza kitufe cha sauti simu ikiita", "Press a volume key while ringing"), "vol_silence", true, Icons.Filled.VolumeOff) }
         item { SectionTitle(t("Wakati wa simu", "During calls")) }
         item { SwitchItem(0, 1, t("Zima skrini likifunikwa na shavu", "Turn screen off near the ear"),
-            t("Skrini izime kwa kitambuzi cha ukaribu wakati wa kuongea. Imezimwa kwa chaguo-msingi kwa sababu baadhi ya simu zina kitambuzi chenye kelele kinachotetemesha skrini. Washa tu kama kitambuzi cha simu yako kinafanya kazi vizuri.",
-              "Uses the proximity sensor during a call. Off by default because some phones have a noisy sensor that makes the screen flicker. Turn on only if your sensor works well."),
-            "proximity", false, Icons.Filled.ScreenLockPortrait) }
+            t("Skrini izime kwa kitambuzi cha ukaribu wakati wa kuongea. Kama skrini inatetemeka au inazimika hovyo kwa sababu kitambuzi cha simu yako kina kelele, zima kipengele hiki.",
+              "Turns the screen off using the proximity sensor during a call. If the screen flickers or turns off for no reason because your sensor is noisy, switch this off."),
+            "proximity", true, Icons.Filled.ScreenLockPortrait) }
         item { SectionTitle(t("Za mfumo wa simu", "System settings")) }
         item {
             GroupItem(0, 2) {

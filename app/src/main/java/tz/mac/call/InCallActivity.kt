@@ -259,7 +259,7 @@ fun InCallScreen(act: InCallActivity) {
     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     LaunchedEffect(state, route) {
         // Tumia kitambuzi cha ukaribu (proximity) KWA sikio pekee — si kwa spika, headphone wala Bluetooth.
-        val useProx = Prefs.bool("proximity", false) &&
+        val useProx = Prefs.bool("proximity", true) &&
             state == Call.STATE_ACTIVE &&
             route == CallAudioState.ROUTE_EARPIECE
         act.screenMode(useProx)
