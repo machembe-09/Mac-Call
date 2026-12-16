@@ -17,7 +17,10 @@ class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         Prefs.init(ctx)
         when (i.action) {
-            DECLINE -> { Effects.stopAlert(); CallManager.ringing()?.reject(false, null) }
+            DECLINE -> {
+                Effects.stopAlert()
+                CallManager.ringing()?.let { PrivateBridge.recordDeclined(ctx, it.number()); it.reject(false, null) }
+            }
             HANGUP -> CallManager.primary()?.disconnect()
             MUTE -> {
                 CallManager.setMuted(CallManager.audio.value?.isMuted != true)

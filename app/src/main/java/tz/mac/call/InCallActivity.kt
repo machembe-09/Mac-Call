@@ -137,6 +137,7 @@ class InCallActivity : ComponentActivity() {
 
     fun decline(c: Call) {
         Effects.stopAlert()
+        PrivateBridge.recordDeclined(this, c.number())
         c.reject(false, null)
     }
 

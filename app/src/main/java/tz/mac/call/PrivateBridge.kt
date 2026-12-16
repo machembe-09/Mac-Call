@@ -44,6 +44,18 @@ object PrivateBridge {
         return out
     }
 
+    /** Simu ya Private uliyoikata: iandikwe kwenye mazungumzo ya Private ya Mac - SMS. */
+    fun recordDeclined(ctx: Context, number: String?) {
+        if (number.isNullOrBlank() || !isPrivate(ctx, number)) return
+        val app = ctx.applicationContext
+        Thread {
+            try {
+                app.contentResolver.insert(Uri.parse("content://tz.mac.sms.privatecheck/declined"),
+                    ContentValues().apply { put("n", number); put("date", System.currentTimeMillis()) })
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     /**
      * Huondoa namba (na jina) kwenye kumbukumbu za simu za mfumo kwa namba hii,
      * ili app nyingine nazo zionyeshe "Private" tu bila namba.
