@@ -343,7 +343,12 @@ fun CallerBlock(call: Call, compact: Boolean) {
     val number = call.number()
     val conf = call.isConf()
     // Namba ya Private (Mac - SMS): "Private" tu — bila jina, namba, mahali wala historia
-    val priv = remember(number) { PrivateBridge.isPrivate(ctx, number) }
+    val privNumber = remember(number) { PrivateBridge.isPrivate(ctx, number) }
+    // Simu ya Private: jina linaonekana TU baada ya kuipokea (maongezi yameanza).
+    // Ikikatwa bila kupokelewa, inabaki "Private" muda wote.
+    var answered by remember(call) { mutableStateOf(false) }
+    if (call.st() == Call.STATE_ACTIVE) answered = true
+    val priv = privNumber && !answered
     val hidden = priv || number == null || call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
     val data by produceState<CallerData?>(null, number, priv) {
         value = if (priv) null else withContext(Dispatchers.IO) { loadCaller(ctx, number) }
