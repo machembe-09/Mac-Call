@@ -457,8 +457,15 @@ fun SearchResults(nav: Nav, query: String) {
     val byKey = Store.byKey.value
     val q = query.trim().lowercase()
     val digits = q.filter { it.isDigit() }
+    // Gawa utafutaji katika maneno; kila neno lazima lionekane mahali popote ndani ya jina.
+    val terms = remember(q) { q.split(Regex("\\s+")).filter { it.isNotBlank() } }
     val cMatches = remember(q, contacts) {
-        contacts.filter { c -> c.name.lowercase().contains(q) || (digits.length >= 2 && c.numbers.any { it.filter(Char::isDigit).contains(digits) }) }
+        contacts.filter { c ->
+            val name = c.name.lowercase()
+            val nameHit = terms.isNotEmpty() && terms.all { name.contains(it) }
+            val numHit = digits.length >= 2 && c.numbers.any { it.filter(Char::isDigit).contains(digits) }
+            nameHit || numHit
+        }
     }
     val nMatches = remember(q, calls, byKey) {
         if (digits.length < 2) emptyList() else calls.asSequence()
