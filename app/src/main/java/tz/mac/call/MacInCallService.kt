@@ -66,7 +66,7 @@ class MacInCallService : InCallService() {
         // Simu ya namba ya Private ikiisha: ondoa namba yake kwenye kumbukumbu za simu (ibaki "Private")
         call.number()?.takeIf { PrivateBridge.isPrivate(this, it) }?.let { n ->
             val app = applicationContext
-            Thread { try { Thread.sleep(2500) } catch (_: Exception) { }; PrivateBridge.hideInSystemLog(app, n); Repo.bump() }.start()
+            Thread { try { Thread.sleep(2500) } catch (_: Exception) { }; PrivateBridge.hideInSystemLog(app, n); Store.bump() }.start()
         }
         if (CallManager.top().isEmpty()) {
             Recorder.stop(this)
