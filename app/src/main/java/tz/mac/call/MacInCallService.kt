@@ -47,12 +47,20 @@ class MacInCallService : InCallService() {
             val others = CallManager.top().count { it != call && it.st() != Call.STATE_DISCONNECTED }
             Notifier.incoming(this, call)
             if (others == 0) Effects.startAlert(this, call) else Effects.vibrate(this, 300)
-            if (!Notifier.canShow(this)) openUi()
+            // Washa skrini na onyesha simu moja kwa moja ikiwa kioo kimezimwa au kimefungwa (lock),
+            // au kama arifa haziwezi kuonekana. Simu nyingine inapoendelea, acha arifa tu.
+            if (others == 0 && (screenOffOrLocked() || !Notifier.canShow(this))) openUi()
         } else {
             Notifier.ongoing(this)
             openUi()
         }
     }
+
+    private fun screenOffOrLocked(): Boolean = try {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        (pm != null && !pm.isInteractive) || (km != null && km.isKeyguardLocked)
+    } catch (_: Exception) { false }
 
     private fun openUi() {
         try {

@@ -112,7 +112,12 @@ class InCallActivity : ComponentActivity() {
         Prefs.init(this)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Washa kioo na onyesha juu ya lock hata kwenye matoleo ya zamani ya Android
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        )
         enableEdgeToEdge()
         handle(intent)
         setContent { MacTheme(forceDark = true) { InCallScreen(this) } }
