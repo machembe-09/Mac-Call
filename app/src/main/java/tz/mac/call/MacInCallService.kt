@@ -50,6 +50,7 @@ class MacInCallService : InCallService() {
         CallManager.service = this
         CallManager.add(call)
         call.registerCallback(stateCb)
+        RecCleaner.run(this)
 
         // Jua mapema kama namba iko Private (skrini na arifa zitaonyesha "Private" tu)
         call.number()?.let { PrivateBridge.isPrivate(this, it) }

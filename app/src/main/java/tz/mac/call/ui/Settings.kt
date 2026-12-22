@@ -728,7 +728,7 @@ fun RecordingsPage(nav: Nav) {
             }
             Spacer(Modifier.height(8.dp))
         }
-        item { SwitchItem(0, 2, t("Rekodi simu zote kiotomatiki", "Record all calls automatically"), t("Kila simu ikipokelewa au ikipigwa inarekodiwa yenyewe (si namba za Private). Ruhusu Maikrofoni kwanza.", "Every connected call is recorded (not Private numbers). Allow microphone first."), "rec_auto", false) {
+        item { SwitchItem(0, 2, t("Rekodi simu zote kiotomatiki", "Record all calls automatically"), t("Kila simu ikipokelewa au ikipigwa inarekodiwa yenyewe (si namba za Private). Rekodi zikishapakiwa kwenye seva ya Mac Ofisi zinafutwa kwenye simu hii.", "Every connected call is recorded (not Private numbers). Allow microphone first."), "rec_auto", false) {
             if (it && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 (ctx as? android.app.Activity)?.let { a -> androidx.core.app.ActivityCompat.requestPermissions(a, arrayOf(android.Manifest.permission.RECORD_AUDIO), 41) }
         } }

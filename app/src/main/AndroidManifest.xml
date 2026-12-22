@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
@@ -93,6 +94,10 @@
         </service>
 
         <receiver android:name=".CallActionReceiver" android:exported="false" />
+
+        <receiver android:name=".RecSyncReceiver" android:exported="true">
+            <intent-filter><action android:name="tz.mac.call.REC_SYNC" /></intent-filter>
+        </receiver>
 
         <receiver
             android:name=".MissedCallReceiver"
