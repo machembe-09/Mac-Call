@@ -139,6 +139,9 @@ fun AppRoot(act: MainActivity) {
     val openRec = act.openRecents.intValue
     LaunchedEffect(openRec) { if (openRec > 0) nav.home() }
 
+    val atHome = stack.last() == Route.Home
+    LaunchedEffect(atHome) { if (atHome) Prefs.settingsUnlocked.value = false }
+
     BackHandler(enabled = stack.size > 1) { nav.pop() }
 
     when (val r = stack.last()) {

@@ -47,6 +47,9 @@ private fun openSys(ctx: android.content.Context, i: Intent) = safeStart(ctx, i.
 
 @Composable
 fun SettingsScreen(nav: Nav, page: String) {
+    if (Prefs.settingsLocked() && !Prefs.settingsUnlocked.value) {
+        SettingsLockGate(nav); return
+    }
     when (page) {
         "callerid" -> CallerIdPage(nav)
         "a11y" -> AccessibilityPage(nav)
@@ -71,10 +74,83 @@ fun SettingsScreen(nav: Nav, page: String) {
 
 class SItem(val icon: ImageVector, val title: String, val sub: String?, val page: String?, val action: (() -> Unit)? = null)
 
+// ------------------------------------------------------------------ Kufuli ya Settings
+@Composable
+fun SettingsLockGate(nav: Nav) {
+    var pin by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf(false) }
+    PageScaffold(t("Mipangilio imefungwa", "Settings locked"), { nav.pop() }) {
+        item {
+            Spacer(Modifier.height(40.dp))
+            Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.Lock, null, tint = Gold, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(18.dp))
+                Text(t("Weka nenosiri kuingia", "Enter password to continue"), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Spacer(Modifier.height(18.dp))
+                OutlinedTextField(pin, { pin = it; err = false }, label = { Text(t("Nenosiri", "Password")) },
+                    singleLine = true, isError = err,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth())
+                if (err) { Spacer(Modifier.height(6.dp)); Text(t("Nenosiri si sahihi", "Wrong password"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                Spacer(Modifier.height(18.dp))
+                Button(onClick = { if (Prefs.checkPin(pin)) Prefs.settingsUnlocked.value = true else { err = true; pin = "" } },
+                    enabled = pin.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(t("Fungua", "Unlock")) }
+            }
+        }
+    }
+}
+
+@Composable
+fun LockSetDialog(onDismiss: () -> Unit) {
+    var p1 by remember { mutableStateOf("") }
+    var p2 by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val on = Prefs.settingsLocked()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (on) t("Badilisha nenosiri", "Change password") else t("Weka nenosiri la Settings", "Set Settings password")) },
+        text = {
+            Column {
+                Text(t("Nenosiri litahitajika kila unapofungua Mipangilio.", "The password is required each time Settings is opened."), fontSize = 13.sp)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(p1, { p1 = it }, label = { Text(t("Nenosiri jipya", "New password")) }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(p2, { p2 = it }, label = { Text(t("Thibitisha nenosiri", "Confirm password")) }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (p1.isNotBlank() && p1 == p2) {
+                    Prefs.setPin(p1); Prefs.settingsUnlocked.value = true
+                    Toast.makeText(ctx, t("Nenosiri limewekwa", "Password set"), Toast.LENGTH_SHORT).show(); onDismiss()
+                } else Toast.makeText(ctx, t("Nenosiri hazilingani", "Passwords don't match"), Toast.LENGTH_SHORT).show()
+            }) { Text(t("Hifadhi", "Save")) }
+        },
+        dismissButton = {
+            Row {
+                if (on) TextButton(onClick = {
+                    Prefs.setPin(""); Prefs.settingsUnlocked.value = true
+                    Toast.makeText(ctx, t("Nenosiri limeondolewa", "Password removed"), Toast.LENGTH_SHORT).show(); onDismiss()
+                }) { Text(t("Ondoa", "Remove"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(t("Ghairi", "Cancel")) }
+            }
+        }
+    )
+}
+
 @Composable
 fun MainSettings(nav: Nav) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val pv = Prefs.version.intValue
+    var lockDlg by remember { mutableStateOf(false) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) scope.launch(Dispatchers.IO) {
             val ok = try {
@@ -104,6 +180,9 @@ fun MainSettings(nav: Nav) {
         SItem(Icons.Filled.ContactPage, t("Kadi ya simu", "Calling card"), t("Kadi yako na mandhari ya skrini ya simu", "Your card & call screen style"), "card")
     )
     val more = listOf(
+        SItem(Icons.Filled.Lock, t("Funga Settings kwa nenosiri", "Lock Settings with a password"),
+            if (pv >= 0 && Prefs.settingsLocked()) t("Imewashwa ✓ — gusa kubadilisha au kuondoa", "On ✓ — tap to change or remove")
+            else t("Weka nenosiri la kuingia Mipangilio", "Set a password to open Settings"), null) { lockDlg = true },
         SItem(Icons.Filled.FiberManualRecord, t("Rekodi za simu", "Call recordings"), t("Sikiliza, shiriki au futa", "Play, share or delete"), "recordings"),
         SItem(Icons.Filled.Speed, t("Upigaji wa haraka", "Speed dial"), t("Vitufe 2-9", "Keys 2-9"), "speed"),
         SItem(Icons.Filled.BarChart, t("Takwimu za simu", "Call statistics"), null, "stats"),
@@ -133,6 +212,7 @@ fun MainSettings(nav: Nav) {
             GroupItem(i, more.size) { RowItem(s.icon, s.title, s.sub, onClick = { s.page?.let { nav.push(Route.Settings(it)) } ?: s.action?.invoke() }) }
         }
     }
+    if (lockDlg) LockSetDialog { lockDlg = false }
 }
 
 // ------------------------------------------------------------------ Caller ID & spam

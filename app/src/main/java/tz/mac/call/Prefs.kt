@@ -41,6 +41,14 @@ object Prefs {
     fun putSet(k: String, v: Set<String>) { sp.edit().putStringSet(k, v).apply(); changed() }
     fun remove(k: String) { sp.edit().remove(k).apply(); changed() }
 
+    // ---------- Kufuli ya Settings (nenosiri la kuingia Mipangilio) ----------
+    val settingsUnlocked = mutableStateOf(false)   // imefunguliwa kwa kipindi hiki tu
+    fun settingsLocked(): Boolean = str("settings_pin").isNotBlank()
+    private fun hashPin(s: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+    fun checkPin(s: String): Boolean = settingsLocked() && str("settings_pin") == hashPin(s)
+    fun setPin(s: String) { if (s.isBlank()) remove("settings_pin") else put("settings_pin", hashPin(s)) }
+
     /** Tarakimu 9 za mwisho: 0754123456 na +255754123456 zinakuwa namba moja. */
     fun key(n: String?): String = (n ?: "").filter { it.isDigit() }.takeLast(9)
 
