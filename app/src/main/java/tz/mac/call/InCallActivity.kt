@@ -351,7 +351,8 @@ fun StatusLine(call: Call, state: Int) {
     Text(listOfNotNull(text, sim).joinToString("   ·   "), color = W70, fontSize = 16.sp, letterSpacing = 0.5.sp)
     val rec by Recorder.active.collectAsState()
     val recStart by Recorder.startedAt.collectAsState()
-    if (rec) {
+    val recSilent = remember { Prefs.bool("rec_silent") }
+    if (rec && !recSilent) {
         Spacer(Modifier.height(6.dp))
         Surface(color = BrandRed, shape = RoundedCornerShape(50)) {
             Text("●  REC  " + Fmt.clock(((now - recStart) / 1000).coerceAtLeast(0)), color = W, fontWeight = FontWeight.Bold, fontSize = 13.sp,
@@ -559,6 +560,7 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
     val canHold = call.details.can(Call.Details.CAPABILITY_HOLD) || call.details.can(Call.Details.CAPABILITY_SUPPORT_HOLD)
     val confable = call.conferenceableCalls
     val rec by Recorder.active.collectAsState()
+    val recSilent = remember { Prefs.bool("rec_silent") }
     val canMerge = confable.isNotEmpty() || call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
     val btns = buildList {
         add(Ctl(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, t("Nyamazisha", "Mute"), muted) { CallManager.setMuted(!muted) })
@@ -573,7 +575,7 @@ fun ActiveControls(call: Call, top: List<Call>, held: Call?, audio: CallAudioSta
         if (canMerge) add(Ctl(Icons.Filled.CallMerge, t("Unganisha", "Merge"), false) {
             if (confable.isNotEmpty()) call.conference(confable[0]) else call.mergeConference()
         })
-        add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+        if (!recSilent) add(Ctl(if (rec) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
             if (rec) t("Simamisha", "Stop rec") else t("Rekodi", "Record"), rec) { act.toggleRecording() })
         add(Ctl(Icons.Filled.AddIcCall, t("Ongeza simu", "Add call"), false) { act.addCall() })
         call.number()?.takeIf { !PrivateBridge.isPrivate(act, it) }?.let { n -> add(Ctl(Icons.Filled.Sms, t("Ujumbe", "Message"), false) { Dialer.openSms(act, n) }) }

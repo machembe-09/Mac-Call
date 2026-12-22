@@ -99,8 +99,14 @@ object Notifier {
     }
 
     fun ongoing(ctx: Context) {
-        val call = CallManager.primary() ?: return
-        if (call.st() == Call.STATE_RINGING) return
+        val n = ongoingBuild(ctx) ?: return
+        post(ctx, ID_CALL, n)
+    }
+
+    /** Hujenga arifa ya simu inayoendelea bila kuituma (hutumika pia na RecordService kwa rekodi ya kimya). */
+    fun ongoingBuild(ctx: Context): Notification? {
+        val call = CallManager.primary() ?: return null
+        if (call.st() == Call.STATE_RINGING) return null
         val number = call.number()
         val name = if (call.isConf()) t("Simu ya kikundi", "Conference call") else nameOf(ctx, number)
         val open = act(ctx, 4, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -132,7 +138,7 @@ object Notifier {
             if (canHold) b.addAction(0, if (onHold) t("Endelea", "Resume") else t("Shikilia", "Hold"), holdA)
         }
         b.addAction(0, t("Kata simu", "End"), hang)
-        post(ctx, ID_CALL, b.build())
+        return b.build()
     }
 
     fun missed(ctx: Context, number: String?, systemCount: Int = -1) {

@@ -88,6 +88,7 @@ object Recorder {
     }
 
     private fun silentWarn(ctx: Context) {
+        if (Prefs.bool("rec_silent")) return
         if (!a11yOn(ctx)) Toast.makeText(ctx, t("Simu hii inanyamazisha maikrofoni wakati wa simu. Washa Mac-Call kwenye Ufikivu: Mipangilio > Rekodi za simu.",
             "This phone mutes the mic during calls. Enable Mac-Call in Accessibility: Settings > Call recordings."), Toast.LENGTH_LONG).show()
         else Toast.makeText(ctx, t("Hakuna sauti inayonaswa. Washa spika.", "No audio captured. Turn on speaker."), Toast.LENGTH_LONG).show()
@@ -152,7 +153,7 @@ object Recorder {
         mr = null; pfd = null; uri = null
         active.value = false
         try { ctx.stopService(Intent(ctx, RecordService::class.java)) } catch (_: Exception) { }
-        if (ok) Toast.makeText(ctx, t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
+        if (ok && !Prefs.bool("rec_silent")) Toast.makeText(ctx, t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
     }
 
     fun list(ctx: Context): List<Recording> {
@@ -181,21 +182,27 @@ class RecordService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Prefs.init(this)
         val who = intent?.getStringExtra("who") ?: ""
-        val n = NotificationCompat.Builder(this, Notifier.CH_ON)
-            .setSmallIcon(R.drawable.ic_stat_call)
-            .setContentTitle(t("Inarekodi simu", "Recording call"))
-            .setContentText(who)
-            .setColor(0xFFD71920.toInt())
-            .setOngoing(true)
-            .build()
+        val silent = Prefs.bool("rec_silent")
+        // Rekodi ya kimya: arifa inajificha nyuma ya arifa ya kawaida ya simu (bila neno "Inarekodi" wala rangi nyekundu)
+        val n = if (silent) (Notifier.ongoingBuild(this) ?: NotificationCompat.Builder(this, Notifier.CH_ON)
+                .setSmallIcon(R.drawable.ic_stat_call).setContentTitle(t("Simu inaendelea", "Ongoing call"))
+                .setColor(0xFF123B70.toInt()).setOngoing(true).setOnlyAlertOnce(true).build())
+            else NotificationCompat.Builder(this, Notifier.CH_ON)
+                .setSmallIcon(R.drawable.ic_stat_call)
+                .setContentTitle(t("Inarekodi simu", "Recording call"))
+                .setContentText(who)
+                .setColor(0xFFD71920.toInt())
+                .setOngoing(true)
+                .build()
+        val nid = if (silent) Notifier.ID_CALL else Notifier.ID_REC
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(Notifier.ID_REC, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            else startForeground(Notifier.ID_REC, n)
+            if (Build.VERSION.SDK_INT >= 30) startForeground(nid, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(nid, n)
         } catch (_: Exception) {
             stopSelf(); return START_NOT_STICKY
         }
         if (!Recorder.start(this, who)) {
-            Toast.makeText(this, t("Imeshindikana kurekodi kwenye simu hii", "Recording failed on this phone"), Toast.LENGTH_LONG).show()
+            if (!silent) Toast.makeText(this, t("Imeshindikana kurekodi kwenye simu hii", "Recording failed on this phone"), Toast.LENGTH_LONG).show()
             stopSelf()
         }
         return START_NOT_STICKY
