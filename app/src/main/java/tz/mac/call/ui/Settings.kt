@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tz.mac.call.*
 
 private fun openSys(ctx: android.content.Context, i: Intent) = safeStart(ctx, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -286,9 +287,78 @@ fun BlockedPage(nav: Nav) {
             }
         }
     }
-    if (add) TextInputDialog(t("Zuia namba", "Block a number"), "", t("Namba ya simu", "Phone number"), true, { add = false }) {
-        if (it.isNotBlank()) Blocker.block(ctx, it.trim()); add = false
+    if (add) BlockPickerDialog { add = false }
+}
+
+/** Chagua namba/majina kutoka phonebook (kwa mkupuo) au andika namba, kisha zuia zote. */
+@Composable
+private fun BlockPickerDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var q by remember { mutableStateOf("") }
+    val all by produceState(initialValue = Store.contacts.value) {
+        if (value.isEmpty()) value = withContext(Dispatchers.IO) { Repo.contacts(ctx) }
     }
+    val selected = remember { mutableStateListOf<Long>() }
+    var rawChecked by remember { mutableStateOf(false) }
+    val digits = q.filter { it.isDigit() }
+    val looksNumber = digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" }
+    val filtered = remember(q, all) {
+        if (q.isBlank()) all else all.filter { c ->
+            c.name.contains(q, true) || (digits.isNotEmpty() && c.numbers.any { it.filter { d -> d.isDigit() }.contains(digits) })
+        }
+    }
+    val count = selected.size + if (looksNumber && rawChecked) 1 else 0
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Zuia namba", "Block numbers")) },
+        text = {
+            Column {
+                OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(t("Tafuta jina au andika namba", "Search name or type a number")) })
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    if (looksNumber) item {
+                        Row(Modifier.fillMaxWidth().clickable { rawChecked = !rawChecked }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Phone, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Text(t("Zuia namba: ", "Block number: ") + q.trim(), modifier = Modifier.weight(1f))
+                            Checkbox(rawChecked, { rawChecked = it })
+                        }
+                    }
+                    items(filtered, key = { it.id }) { c ->
+                        val on = selected.contains(c.id)
+                        Row(Modifier.fillMaxWidth().clickable { if (on) selected.remove(c.id) else selected.add(c.id) }
+                            .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(c.name, c.photo, 38.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(c.name, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(c.numbers.firstOrNull()?.let { Fmt.number(it) } ?: "",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            Checkbox(on, { if (it) selected.add(c.id) else selected.remove(c.id) })
+                        }
+                    }
+                    if (filtered.isEmpty() && !looksNumber) item {
+                        Text(t("Hakuna anwani.", "No contacts."), modifier = Modifier.padding(8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = count > 0, onClick = {
+                val byId = all.associateBy { it.id }
+                var n = 0
+                selected.forEach { id -> byId[id]?.numbers?.forEach { Blocker.block(ctx, it); n++ } }
+                if (looksNumber && rawChecked) { Blocker.block(ctx, q.trim()); n++ }
+                Toast.makeText(ctx, t("Imezuia namba $n", "$n blocked"), Toast.LENGTH_SHORT).show()
+                onDismiss()
+            }) { Text(t("Zuia", "Block") + if (count > 0) " ($count)" else "") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Ghairi", "Cancel")) } }
+    )
 }
 
 // ------------------------------------------------------------------ Calling accounts
