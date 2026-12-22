@@ -16,6 +16,7 @@ class MacInCallService : InCallService() {
                     // Mitetemo miwili yenye nguvu kuonyesha simu imepokelewa (unapompigia mtu au unapopokea)
                     if (Prefs.bool("vib_connect", true)) Effects.vibrateConnected(this@MacInCallService)
                     Notifier.ongoing(this@MacInCallService)
+                    autoRecord(call)
                 }
                 Call.STATE_DISCONNECTED -> {
                     Effects.stopAlert()
@@ -26,6 +27,21 @@ class MacInCallService : InCallService() {
                 else -> if (CallManager.ringing() == null) Notifier.ongoing(this@MacInCallService)
             }
         }
+    }
+
+    /** Rekodi simu zote kiotomatiki (ikiwashwa kwenye Mipangilio > Rekodi za simu). Namba za Private hazirekodiwi. */
+    private fun autoRecord(call: Call) {
+        try {
+            if (!Prefs.bool("rec_auto") || Recorder.active.value) return
+            if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            val n = call.number()
+            if (n != null && PrivateBridge.isPrivate(this, n)) return
+            val who = Repo.lookup(this, n)?.name ?: n ?: ""
+            if (Prefs.bool("rec_speaker", true) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
+                CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
+            androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, RecordService::class.java).putExtra("who", who))
+        } catch (_: Exception) { }
     }
 
     override fun onCallAdded(call: Call) {
