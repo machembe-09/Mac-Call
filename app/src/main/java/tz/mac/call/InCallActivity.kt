@@ -98,7 +98,7 @@ class InCallActivity : ComponentActivity() {
             "Tip: enable Mac-Call in Accessibility (Settings > Call recordings) so audio is captured."), Toast.LENGTH_LONG).show()
         val n = CallManager.primary()?.number()
         val who = Repo.lookup(this, n)?.name ?: n ?: ""
-        if (Prefs.bool("rec_speaker", true) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
+        if (Prefs.bool("rec_speaker", false) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
             CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
         try {
             ContextCompat.startForegroundService(this, Intent(this, RecordService::class.java).putExtra("who", who))
@@ -170,8 +170,9 @@ class InCallActivity : ComponentActivity() {
             val max = proxSensor?.maximumRange ?: 5f
             val near = e.values.isNotEmpty() && e.values[0] >= 0f && e.values[0] < minOf(max, 5f)
             proxHandler.removeCallbacksAndMessages(null)
-            if (near) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 400)
-            else proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 150)
+            // Zima TU shavu likikaa kwenye kioo kwa zaidi ya nusu sekunde (kuepuka kuzima hovyo); amka mara moja ikiondolewa.
+            if (near) proxHandler.postDelayed({ if (proxActive) setCovered(true) }, 600)
+            else proxHandler.postDelayed({ if (proxActive) setCovered(false) }, 60)
         }
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
     }
@@ -286,8 +287,8 @@ fun InCallScreen(act: InCallActivity) {
     val state = primary?.st()
     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
     LaunchedEffect(state, route) {
-        // Tumia kitambuzi cha ukaribu (proximity) KWA sikio pekee — si kwa spika, headphone wala Bluetooth.
-        // Pia wakati simu inaunganishwa (unapiga, inaita upande wa pili) — tayari iko sikioni
+        // Proximity KWA sikio pekee (si spika/headphone/Bluetooth), kwenye hali zote za simu
+        // (inaita, inaunganishwa, imeunganishwa): skrini izime shavu likifunika kioo, iwake ikiondolewa.
         val useProx = Prefs.bool("proximity", true) &&
             (state == Call.STATE_ACTIVE || state == Call.STATE_DIALING || state == Call.STATE_CONNECTING ||
                 state == Call.STATE_PULLING_CALL) &&
