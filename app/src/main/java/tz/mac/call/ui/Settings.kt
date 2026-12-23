@@ -878,12 +878,13 @@ fun RecordingsPage(nav: Nav) {
             }
             Spacer(Modifier.height(8.dp))
         }
-        item { SwitchItem(0, 3, t("Rekodi simu zote kiotomatiki", "Record all calls automatically"), t("Kila simu ikipokelewa au ikipigwa inarekodiwa yenyewe (si namba za Private). Rekodi zikishapakiwa kwenye seva ya Mac Ofisi zinafutwa kwenye simu hii.", "Every connected call is recorded (not Private numbers). Allow microphone first."), "rec_auto", false) {
+        item { SwitchItem(0, 4, t("Rekodi simu zote kiotomatiki", "Record all calls automatically"), t("Kila simu ikipokelewa au ikipigwa inarekodiwa yenyewe (si namba za Private). Rekodi zikishapakiwa kwenye seva ya Mac Ofisi zinafutwa kwenye simu hii.", "Every connected call is recorded (not Private numbers). Allow microphone first."), "rec_auto", false) {
             if (it && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 (ctx as? android.app.Activity)?.let { a -> androidx.core.app.ActivityCompat.requestPermissions(a, arrayOf(android.Manifest.permission.RECORD_AUDIO), 41) }
         } }
-        item { SwitchItem(1, 3, t("Washa spika unaporekodi", "Turn on speaker when recording"), t("Inasaidia sauti ya upande wa pili kurekodiwa", "Helps capture the other side"), "rec_speaker", true) }
-        item { SwitchItem(2, 3, t("Rekodi kimya kimya", "Record silently"), t("Ficha alama zote za kurekodi kwenye simu hii: arifa, kiashiria cha ‘REC’ na ujumbe. (Android yenyewe huonyesha nukta ya kijani maikrofoni inapotumika — hiyo haiwezi kuondolewa na app yoyote.)", "Hide all recording indicators on this phone: the notification, the ‘REC’ badge and messages. (Android itself shows a green mic dot while the mic is in use — no app can remove that.)"), "rec_silent", false) }
+        item { SwitchItem(1, 4, t("Washa spika unaporekodi", "Turn on speaker when recording"), t("Inasaidia sauti ya upande wa pili kurekodiwa", "Helps capture the other side"), "rec_speaker", true) }
+        item { SwitchItem(2, 4, t("Ongeza sauti ya mteja (bila spika)", "Boost caller audio (no speaker)"), t("Hupandisha sauti ya mazungumzo hadi juu wakati wa kurekodi ili sauti ya mteja inaswe vizuri hata bila kuwasha spika; hurudishwa simu ikiisha.", "Raises in-call volume to max while recording so the other party is captured clearly even without speaker; restored when the call ends."), "rec_boost", true) }
+        item { SwitchItem(3, 4, t("Rekodi kimya kimya", "Record silently"), t("Ficha alama zote za kurekodi kwenye simu hii: arifa, kiashiria cha ‘REC’ na ujumbe. (Android yenyewe huonyesha nukta ya kijani maikrofoni inapotumika — hiyo haiwezi kuondolewa na app yoyote.)", "Hide all recording indicators on this phone: the notification, the ‘REC’ badge and messages. (Android itself shows a green mic dot while the mic is in use — no app can remove that.)"), "rec_silent", false) }
         item { SectionTitle(t("Rekodi (${list.size})", "Recordings (${list.size})")) }
         if (list.isEmpty()) item { Text(t("Bado hakuna rekodi.", "No recordings yet."), modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(list.size) { i ->

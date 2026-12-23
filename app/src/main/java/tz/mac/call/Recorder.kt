@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -37,16 +38,22 @@ object Recorder {
     private var mr: MediaRecorder? = null
     private var pfd: ParcelFileDescriptor? = null
     private var uri: Uri? = null
+    private var am: AudioManager? = null
+    private var prevVol = -1
 
     private fun folder() = if (Build.VERSION.SDK_INT >= 31) "Recordings/Mac-Call" else "Music/Mac-Call"
     private fun collection(): Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     private val h = Handler(Looper.getMainLooper())
     // Vyanzo vya sauti kwa mpangilio: sauti ya simu yenyewe kwanza, kisha maikrofoni
-    private val sources = listOf(
-        MediaRecorder.AudioSource.VOICE_CALL, MediaRecorder.AudioSource.VOICE_RECOGNITION,
-        MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_COMMUNICATION
-    )
+    // Vyanzo vya sauti: sauti ya simu yenyewe kwanza; UNPROCESSED (mbichi) hunasa sauti ya mteja vizuri zaidi bila kuchakatwa.
+    private val sources: List<Int> = buildList {
+        add(MediaRecorder.AudioSource.VOICE_CALL)
+        if (Build.VERSION.SDK_INT >= 24) add(MediaRecorder.AudioSource.UNPROCESSED)
+        add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+        add(MediaRecorder.AudioSource.MIC)
+        add(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+    }
     private var idx = 0
     private var who = ""
 
@@ -61,8 +68,24 @@ object Recorder {
         this.who = who
         idx = 0
         val ok = tryNext(ctx.applicationContext)
-        if (ok) startedAt.value = System.currentTimeMillis()
+        if (ok) { startedAt.value = System.currentTimeMillis(); boostVoice(ctx.applicationContext) }
         return ok
+    }
+
+    /** Pandisha sauti ya mazungumzo (earpiece) hadi juu wakati wa kurekodi ili sauti ya mteja inaswe vizuri hata bila spika; hurudishwa mwisho. */
+    private fun boostVoice(ctx: Context) {
+        if (!Prefs.bool("rec_boost", true)) return
+        try {
+            val a = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            prevVol = a.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            a.setStreamVolume(AudioManager.STREAM_VOICE_CALL, a.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL), 0)
+            am = a
+        } catch (_: Exception) { }
+    }
+
+    private fun restoreVoice() {
+        try { if (prevVol >= 0) am?.setStreamVolume(AudioManager.STREAM_VOICE_CALL, prevVol, 0) } catch (_: Exception) { }
+        am = null; prevVol = -1
     }
 
     private fun tryNext(ctx: Context): Boolean {
@@ -152,6 +175,7 @@ object Recorder {
         }
         mr = null; pfd = null; uri = null
         active.value = false
+        restoreVoice()
         try { ctx.stopService(Intent(ctx, RecordService::class.java)) } catch (_: Exception) { }
         if (ok && !Prefs.bool("rec_silent")) Toast.makeText(ctx, t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
     }
