@@ -6,7 +6,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -40,6 +46,7 @@ object Recorder {
     private var uri: Uri? = null
     private var am: AudioManager? = null
     private var prevVol = -1
+    private var pcm: PcmRec? = null   // njia ya kurekodi yenye gain (kuongeza nguvu ya sauti)
 
     private fun folder() = if (Build.VERSION.SDK_INT >= 31) "Recordings/Mac-Call" else "Music/Mac-Call"
     private fun collection(): Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -96,12 +103,14 @@ object Recorder {
         return false
     }
 
+    private fun amp(): Int = try { pcm?.peak ?: mr?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
+
     /** Baada ya sekunde chache, kama sauti ni ukimya mtupu, jaribu chanzo kingine. */
     private fun watch(ctx: Context) {
         h.postDelayed({ try { mr?.maxAmplitude } catch (_: Exception) { } }, 800)
         h.postDelayed({
             if (!active.value) return@postDelayed
-            val amp = try { mr?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
+            val amp = amp()
             if (amp > 0) return@postDelayed
             if (idx < sources.size - 1) {
                 discard(ctx); idx++
@@ -118,14 +127,18 @@ object Recorder {
     }
 
     private fun discard(ctx: Context) {
+        try { pcm?.stop() } catch (_: Exception) { }
         try { mr?.stop() } catch (_: Exception) { }
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
         uri?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) { } }
-        mr = null; pfd = null; uri = null
+        pcm = null; mr = null; pfd = null; uri = null
     }
 
-    private fun open(ctx: Context, source: Int): Boolean {
+    /** Gain (nguvu ya sauti) inayowekwa wakati wa kurekodi; 1 = kawaida. */
+    private fun gainFactor(): Float = Prefs.int("rec_gain", 5).coerceIn(1, 12).toFloat()
+
+    private fun newEntry(ctx: Context): Uri? {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val clean = who.filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(' ', '_').take(30).ifBlank { "simu" }
         val values = ContentValues().apply {
@@ -134,7 +147,35 @@ object Recorder {
             put(MediaStore.Audio.Media.RELATIVE_PATH, folder())
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
-        val u = try { ctx.contentResolver.insert(collection(), values) } catch (_: Exception) { null } ?: return false
+        return try { ctx.contentResolver.insert(collection(), values) } catch (_: Exception) { null }
+    }
+
+    // Njia kuu: AudioRecord + AAC yenye gain (hukuza sauti ya mteja). Ikishindikana, hurudi MediaRecorder ya kawaida.
+    private fun open(ctx: Context, source: Int): Boolean {
+        if (Prefs.bool("rec_boost", true) && openGain(ctx, source)) return true
+        return openMr(ctx, source)
+    }
+
+    private fun openGain(ctx: Context, source: Int): Boolean {
+        val u = newEntry(ctx) ?: return false
+        var fd: ParcelFileDescriptor? = null
+        return try {
+            fd = ctx.contentResolver.openFileDescriptor(u, "w") ?: throw IllegalStateException("fd")
+            val p = PcmRec(fd.fileDescriptor, source, gainFactor())
+            if (!p.start()) throw IllegalStateException("pcm")
+            pcm = p; pfd = fd; uri = u
+            active.value = true
+            true
+        } catch (_: Exception) {
+            try { pcm?.stop() } catch (_: Exception) { }; pcm = null
+            try { fd?.close() } catch (_: Exception) { }
+            try { ctx.contentResolver.delete(u, null, null) } catch (_: Exception) { }
+            false
+        }
+    }
+
+    private fun openMr(ctx: Context, source: Int): Boolean {
+        val u = newEntry(ctx) ?: return false
         var fd: ParcelFileDescriptor? = null
         var r: MediaRecorder? = null
         return try {
@@ -162,10 +203,13 @@ object Recorder {
     fun stop(ctx: Context) {
         h.removeCallbacksAndMessages(null)
         if (!active.value) return
-        var ok = mr != null
+        val p = pcm
+        try { p?.stop() } catch (_: Exception) { }
+        var ok = if (p != null) p.wrote else (mr != null)
         try { mr?.stop() } catch (_: Exception) { ok = false }
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
+        pcm = null
         val u = uri
         if (u != null) {
             try {
@@ -197,6 +241,114 @@ object Recorder {
     }
 
     fun delete(ctx: Context, r: Recording): Boolean = try { ctx.contentResolver.delete(r.uri, null, null) > 0 } catch (_: Exception) { false }
+}
+
+/**
+ * Hurekodi kwa AudioRecord, huongeza nguvu ya sauti (gain) kwa kila sampuli, kisha huandika AAC/.m4a (sawa na kabla).
+ * Hii hukuza sauti ya mteja inayopita kwenye earpiece hata bila spika.
+ */
+class PcmRec(private val fd: java.io.FileDescriptor, private val source: Int, private val gain: Float) {
+    @Volatile var peak = 0
+    @Volatile var wrote = false
+    @Volatile private var run = false
+    private var th: Thread? = null
+    private val sr = 44100
+
+    fun start(): Boolean {
+        val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (minBuf <= 0) return false
+        val ar = try {
+            @Suppress("MissingPermission")
+            AudioRecord(source, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(minBuf, sr))
+        } catch (_: Exception) { return false }
+        if (ar.state != AudioRecord.STATE_INITIALIZED) { try { ar.release() } catch (_: Exception) { }; return false }
+
+        val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 96_000)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+        }
+        val codec = try {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply { configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); start() }
+        } catch (_: Exception) { try { ar.release() } catch (_: Exception) { }; return false }
+
+        val muxer = try { MediaMuxer(fd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) } catch (_: Exception) {
+            try { codec.stop(); codec.release() } catch (_: Exception) { }; try { ar.release() } catch (_: Exception) { }; return false
+        }
+
+        run = true
+        try { ar.startRecording() } catch (_: Exception) {
+            run = false
+            try { codec.stop(); codec.release() } catch (_: Exception) { }
+            try { muxer.release() } catch (_: Exception) { }
+            try { ar.release() } catch (_: Exception) { }
+            return false
+        }
+
+        th = Thread {
+            var track = -1
+            var started = false
+            val info = MediaCodec.BufferInfo()
+            val buf = ShortArray(1024)
+            val bytes = ByteArray(2048)
+            var total = 0L
+            fun drain(wait: Int) {
+                var oi = codec.dequeueOutputBuffer(info, wait.toLong())
+                while (oi != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (!started) { track = muxer.addTrack(codec.outputFormat); muxer.start(); started = true }
+                    } else if (oi >= 0) {
+                        val ob = codec.getOutputBuffer(oi)
+                        if (ob != null && info.size > 0 && started && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            ob.position(info.offset); ob.limit(info.offset + info.size)
+                            muxer.writeSampleData(track, ob, info); wrote = true
+                        }
+                        codec.releaseOutputBuffer(oi, false)
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return
+                    }
+                    oi = codec.dequeueOutputBuffer(info, 0)
+                }
+            }
+            try {
+                while (run) {
+                    val n = ar.read(buf, 0, buf.size)
+                    if (n > 0) {
+                        var pk = 0
+                        for (i in 0 until n) {
+                            var v = (buf[i] * gain).toInt()
+                            if (v > 32767) v = 32767 else if (v < -32768) v = -32768
+                            val a = if (v < 0) -v else v; if (a > pk) pk = a
+                            bytes[i * 2] = (v and 0xff).toByte()
+                            bytes[i * 2 + 1] = ((v shr 8) and 0xff).toByte()
+                        }
+                        peak = pk
+                        val ii = codec.dequeueInputBuffer(10000)
+                        if (ii >= 0) {
+                            val ib = codec.getInputBuffer(ii)
+                            if (ib != null) { ib.clear(); ib.put(bytes, 0, n * 2) }
+                            codec.queueInputBuffer(ii, 0, n * 2, total * 1_000_000L / sr, 0)
+                            total += n
+                        }
+                        drain(0)
+                    }
+                }
+                val ii = codec.dequeueInputBuffer(10000)
+                if (ii >= 0) codec.queueInputBuffer(ii, 0, 0, total * 1_000_000L / sr, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                drain(10000)
+            } catch (_: Exception) {
+            } finally {
+                try { ar.stop() } catch (_: Exception) { }
+                try { ar.release() } catch (_: Exception) { }
+                try { codec.stop() } catch (_: Exception) { }
+                try { codec.release() } catch (_: Exception) { }
+                try { if (started) muxer.stop() } catch (_: Exception) { }
+                try { muxer.release() } catch (_: Exception) { }
+            }
+        }.also { it.start() }
+        return true
+    }
+
+    fun stop() { run = false; try { th?.join(2000) } catch (_: Exception) { }; th = null }
 }
 
 /** Huduma ya mbele (foreground) ili kurekodi kuendelee hata skrini ikizimika. */
