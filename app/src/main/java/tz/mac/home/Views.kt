@@ -291,6 +291,7 @@ class Pager(c: Context) : ViewGroup(c) {
     private val scroller = OverScroller(c)
     private val slop = ViewConfiguration.get(c).scaledTouchSlop
     private val vt: VelocityTracker = VelocityTracker.obtain()
+    private var from = 0
     private var sx = 0f
     private var sy = 0f
     private var lastX = 0f
@@ -322,7 +323,6 @@ class Pager(c: Context) : ViewGroup(c) {
     }
 
     fun jump(n: Int) {
-        android.util.Log.w("MACP", "jump $n cur=$current sx=$scrollX kids=$childCount")
         current = n.coerceIn(0, (childCount - 1).coerceAtLeast(0))
         scroller.forceFinished(true)
         scrollTo(current * width, 0)
@@ -330,7 +330,6 @@ class Pager(c: Context) : ViewGroup(c) {
     }
 
     fun snap(n: Int) {
-        android.util.Log.w("MACP", "snap $n cur=$current sx=$scrollX " + Throwable().stackTrace.take(5).joinToString(" < ") { it.className + ":" + it.lineNumber })
         val to = n.coerceIn(0, (childCount - 1).coerceAtLeast(0))
         val dx = to * width - scrollX
         scroller.startScroll(scrollX, 0, dx, 0, (240 + 160 * abs(dx) / width.coerceAtLeast(1)).coerceAtMost(520))
@@ -385,6 +384,7 @@ class Pager(c: Context) : ViewGroup(c) {
 
     private fun begin(e: MotionEvent) {
         sx = e.x; sy = e.y; lastX = e.x; mode = 0
+        from = current
         vt.clear()
         overList = listUnder(this, e.x, e.y)
     }
@@ -417,7 +417,6 @@ class Pager(c: Context) : ViewGroup(c) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && mode == 0) { own = true; begin(e) }
         if (own) taps.onTouchEvent(e)
-        if (e.actionMasked != MotionEvent.ACTION_MOVE) android.util.Log.w("MACP", "touch " + e.actionMasked + " mode=$mode sx=$scrollX")
         vt.addMovement(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
@@ -437,11 +436,13 @@ class Pager(c: Context) : ViewGroup(c) {
                 mode = 0
                 if (m == 1) {
                     val v = vt.xVelocity
-                    val pos = scrollX / width.toFloat()
+                    val moved = e.x - sx
+                    val far = abs(moved) > width * .22f
+                    // kasi au umbali wa kidole huamua; simu ikichelewa kuchora, ukurasa bado hubadilika
                     snap(when {
-                        v < -300.dp -> kotlin.math.floor(pos).toInt() + 1
-                        v > 300.dp -> kotlin.math.ceil(pos).toInt() - 1
-                        else -> pos.roundToInt()
+                        v < -250.dp && moved < 0 || far && moved < 0 && v < 250.dp -> from + 1
+                        v > 250.dp && moved > 0 || far && moved > 0 && v > -250.dp -> from - 1
+                        else -> from
                     })
                 } else if (m == 2 && abs(e.y - sy) > 40.dp) onSwipe(e.y < sy)
             }

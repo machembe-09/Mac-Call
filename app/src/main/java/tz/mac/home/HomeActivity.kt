@@ -360,6 +360,8 @@ class HomeActivity : Activity() {
         return v
     }
 
+    private var steps = 0
+
     private fun scrolled(p: Float) {
         val hs = homeStart
         val n = Layout.pages.size
@@ -374,7 +376,7 @@ class HomeActivity : Activity() {
         dockBox.visibility = if (a < .02f) View.INVISIBLE else View.VISIBLE
         if (Prefs.parallax && pager.childCount > 1) try {
             val wm = android.app.WallpaperManager.getInstance(this)
-            wm.setWallpaperOffsetSteps(1f / (pager.childCount - 1), 0f)
+            if (steps != pager.childCount) { steps = pager.childCount; wm.setWallpaperOffsetSteps(1f / (steps - 1), 0f) }
             wm.setWallpaperOffsets(root.windowToken, (p / (pager.childCount - 1)).coerceIn(0f, 1f), .5f)
         } catch (_: Exception) {}
     }
@@ -555,7 +557,7 @@ class HomeActivity : Activity() {
             val v = p.getChildAt(n) as? CellView ?: continue
             if (v.tag === dragItem) continue
             val r = v.iconRect
-            if (hypot(lx - (v.left + r.centerX()), ly - (v.top + r.centerY())) < v.px * .32f) return v
+            if (hypot(lx - (v.left + r.centerX()), ly - (v.top + r.centerY())) < v.px * .42f) return v
         }
         return null
     }
