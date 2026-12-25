@@ -59,6 +59,15 @@ class LockService : AccessibilityService() {
         val on get() = me != null
         fun lock(): Boolean = Build.VERSION.SDK_INT >= 28 && me?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
 
+        fun recents(): Boolean = me?.performGlobalAction(GLOBAL_ACTION_RECENTS) == true
+        fun quick(c: Context): Boolean {
+            if (me?.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) == true) return true
+            return try {
+                Class.forName("android.app.StatusBarManager").getMethod("expandSettingsPanel").invoke(c.getSystemService("statusbar"))
+                true
+            } catch (_: Exception) { false }
+        }
+
         fun notifications(c: Context): Boolean {
             if (me?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) == true) return true
             return try {

@@ -21,6 +21,9 @@ import java.util.concurrent.Executors
 class SettingsActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var col: LinearLayout
+    /** Kichwa na mfano: hubaki juu wakati mipangilio inateleza. */
+    private lateinit var head: LinearLayout
+    private val trail = ArrayList<String>()
     private var page = "main"
     private var unlocked = false
     private var top = 0
@@ -42,16 +45,21 @@ class SettingsActivity : Activity() {
         scroll.setBackgroundColor(bg)
         col = column(this)
         scroll.addView(col)
-        setContentView(scroll)
+        val outer = column(this)
+        outer.setBackgroundColor(bg)
+        head = column(this)
+        outer.addView(head, lp(MATCH, WRAP))
+        outer.addView(scroll, lp(MATCH, 0, 1f))
+        setContentView(outer)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
-        scroll.setOnApplyWindowInsetsListener { _, i ->
+        outer.setOnApplyWindowInsetsListener { _, i ->
             @Suppress("DEPRECATION") val t = i.systemWindowInsetTop
             @Suppress("DEPRECATION") val bt = i.systemWindowInsetBottom
             top = t; bottom = bt
-            scroll.setPadding(0, top, 0, 0)
-            col.setPadding(16.dp, 14.dp, 16.dp, bottom + 30.dp)
+            outer.setPadding(0, top, 0, 0)
+            col.setPadding(16.dp, 6.dp, 16.dp, bottom + 30.dp)
             i
         }
         if (Apps.loaded) draw() else Apps.load(this) { if (!isDestroyed) draw() }
@@ -65,12 +73,14 @@ class SettingsActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (page != "main" && intent.getStringExtra("page") != page) go("main") else finish()
+        if (trail.isEmpty()) finish() else { val p = trail.removeAt(trail.size - 1); show(p) }
     }
 
     private var mainScroll = 0
 
-    private fun go(p: String) {
+    private fun go(p: String) { trail.add(page); show(p) }
+
+    private fun show(p: String) {
         if (page == "main") mainScroll = scroll.scrollY
         page = p
         if (p != "hidden") unlocked = false
@@ -83,14 +93,16 @@ class SettingsActivity : Activity() {
     private var group: LinearLayout? = null
 
     private fun title(s: String) {
-        if (page != "main") {
-            val t = text(this, L("‹ Rudi"), 17f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt())
-            t.setPadding(0, 6.dp, 20.dp, 6.dp)
-            @Suppress("DEPRECATION")
-            t.setOnClickListener { onBackPressed() }
-            col.addView(t, lp(WRAP, WRAP))
-        }
-        col.addView(text(this, s, 32f, ink, true), lp(MATCH, WRAP, t = 6.dp, b = 6.dp))
+        if (page == "main") { col.addView(text(this, s, 32f, ink, true), lp(MATCH, WRAP, t = 8.dp, b = 6.dp)); return }
+        val r = row(this)
+        val t = text(this, "‹", 34f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt())
+        t.gravity = Gravity.CENTER
+        t.contentDescription = L("‹ Rudi")
+        @Suppress("DEPRECATION")
+        t.setOnClickListener { onBackPressed() }
+        r.addView(t, lp(48.dp, 52.dp))
+        r.addView(text(this, s, 23f, ink, true), lp(0, WRAP, 1f))
+        head.addView(r, lp(MATCH, WRAP))
     }
 
     private fun section(s: String, note: String? = null) {
@@ -175,23 +187,40 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
-        box.addView(bar, lp(MATCH, 44.dp))
+        val r = row(this)
+        fun step(s: String, d: Int) {
+            val t = text(this, s, 20f, Color.WHITE, true)
+            t.gravity = Gravity.CENTER
+            t.background = rounded(0xFF2A50A8.toInt(), 14f)
+            t.contentDescription = "$name $s"
+            t.setOnClickListener {
+                val v = (bar.progress + d).coerceIn(0, bar.max)
+                bar.progress = v
+                Prefs.put(key, v + low)
+                moved()
+            }
+            r.addView(t, lp(28.dp, 28.dp))
+        }
+        step("−", -1)
+        r.addView(bar, lp(0, 44.dp, 1f))
+        step("+", 1)
+        box.addView(r, lp(MATCH, WRAP))
         g.addView(box, lp(MATCH, WRAP))
     }
 
     /** Eneo la mfano juu ya ukurasa. Hurudisha kitendo cha kuuchora upya. */
     private fun preview(height: Int, fill: (FrameLayout) -> Unit): () -> Unit {
         val f = FrameLayout(this)
-        f.background = rounded(Prefs.accent, 20f)
+        f.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(lighten(Prefs.accent), Prefs.accent)).also { it.cornerRadius = 20f.dp }
         f.clipToOutline = true
-        col.addView(f, lp(MATCH, height, t = 10.dp))
+        head.addView(f, lp(MATCH, height, l = 16.dp, t = 2.dp, r = 16.dp, b = 6.dp))
         val go = { f.removeAllViews(); fill(f) }
         go()
         return go
     }
 
-    private fun sample(apps: List<AppInfo>, px: Int, label: Boolean, into: LinearLayout, h: Int) {
-        for (a in apps) into.addView(CellView(this, a.icon, a.label, label, px), lp(0, h, 1f))
+    private fun sample(apps: List<AppInfo>, px: Int, label: Boolean, into: LinearLayout, h: Int, sp: Int, black: Boolean = false) {
+        for (a in apps) into.addView(CellView(this, a.icon, a.label, label, px, black, sp), lp(0, h, 1f))
     }
 
     private fun nav(name: String, sub: String?, f: () -> Unit) = line(name, sub, text(this, "›", 20f, dim), f)
@@ -200,17 +229,26 @@ class SettingsActivity : Activity() {
 
     private fun draw() {
         col.removeAllViews()
+        head.removeAllViews()
         when (page) {
             "themes" -> themes()
             "home" -> homePage()
             "dock" -> dockPage()
             "list" -> listPage()
+            "folders" -> folderPage()
+            "look" -> lookPage()
+            "gestures" -> gesturePage()
+            "leo" -> leoPage()
+            "search" -> searchPage()
+            "badges" -> badgePage()
+            "backup" -> backupPage()
             "hidden" -> hidden()
             else -> main()
         }
     }
 
     private fun nums(r: IntRange) = r.toList()
+    private fun num(name: String, key: String, def: Int, r: IntRange) = choice(name, key, def, nums(r).map { "$it" }, nums(r))
 
     private fun main() {
         title("Mac Home")
@@ -222,11 +260,182 @@ class SettingsActivity : Activity() {
         choice("Lugha / Language", "lang", 0, listOf("Kiswahili", "English"))
 
         section(L("Panga kila sehemu"))
-        nav(L("Skrini ya Home"), L("Ukubwa wa ikoni, gridi, majina, kurasa")) { go("home") }
+        nav(L("Skrini ya Home"), L("Ikoni, gridi, kisanduku cha kutafuta, kurasa")) { go("home") }
         nav(L("Dock"), L("Ukubwa wa ikoni, idadi, nyuma, urefu, kona")) { go("dock") }
-        nav(L("Orodha ya app zote"), L("Ukubwa wa ikoni, safu, mpangilio, herufi")) { go("list") }
+        nav(L("Orodha ya app zote"), L("Ikoni, mtindo, rangi, vichupo, mpangilio")) { go("list") }
+        nav(L("Folda"), L("Ikoni, dirisha, kona, mwonekano wa folda")) { go("folders") }
+        nav(L("Ukurasa wa Leo"), L("Chagua kadi za ukurasa wa kushoto")) { go("leo") }
+        nav(L("Tafuta"), L("Watu, mtandao, Play Store, YouTube")) { go("search") }
 
-        section(L("Mwonekano"))
+        section(L("Mwonekano na matumizi"))
+        nav(L("Mandhari"), L("Picha ya nyuma, rangi na ikoni kwa mguso mmoja")) { go("themes") }
+        nav(L("Mwonekano"), L("Umbo la ikoni, miondoko, bar ya juu")) { go("look") }
+        nav(L("Ishara"), L("Kutelezesha, kugusa, vidole viwili, kitufe cha Home")) { go("gestures") }
+        nav(L("Namba za arifa"), L("Namba au kidoti kwenye ikoni")) { go("badges") }
+
+        section(L("Faragha na usalama"))
+        nav(L("Programu zilizofichwa"), Prefs.set("hidden").size.let { n ->
+            if (Prefs.lang == 1) "$n hidden. Opens with your fingerprint or phone PIN" else "$n zimefichwa. Hufunguliwa kwa alama ya kidole au PIN ya simu" }) { unlock() }
+
+        nav(L("Hifadhi nakala"), L("Hifadhi, rudisha au panga upya")) { go("backup") }
+
+        section(L("Kuhusu"))
+        nav(L("Badili launcher"), null) { Apps.open(this, Intent(Settings.ACTION_HOME_SETTINGS)) }
+        val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
+        line(L("Toleo"), null, text(this, v ?: "", 15f, dim), null)
+    }
+
+    private fun homePage() {
+        title(L("Skrini ya Home"))
+        val again = preview(120.dp) { f ->
+            val r = row(this)
+            sample(Apps.visible.take(Prefs.cols), iconPx, Prefs.labels, r, 110.dp, Prefs.homeText)
+            val side = Prefs.homePadX.dp
+            f.addView(r, fp(MATCH, WRAP, Gravity.CENTER, side, 0, side, 0))
+        }
+        section(L("Ikoni"))
+        slider(L("Ukubwa wa ikoni"), "iconPct", Prefs.iconPct, 40, 130, "%", again)
+        toggle(L("Majina ya app"), "labels", true, after = again)
+        slider(L("Ukubwa wa maandishi"), "homeText", Prefs.homeText, 8, 18, "", again)
+        toggle(L("Maandishi meusi"), "darkText", false, L("Kwa picha ya nyuma yenye mwanga"))
+        section(L("Gridi"))
+        num(L("Ikoni kwa upana"), "cols", 4, 3..7)
+        num(L("Ikoni kwa urefu"), "rows", 6, 4..9)
+        slider(L("Nafasi ya pembeni"), "homePadX", Prefs.homePadX, 0, 40, "", again)
+        slider(L("Nafasi ya juu"), "homePadY", Prefs.homePadY, 0, 60, "")
+        nav(L("Dock"), L("Ukubwa wa ikoni, idadi, nyuma, urefu, kona")) { go("dock") }
+        section(L("Tafuta"))
+        choice(L("Kisanduku cha kutafuta"), "homeSearch", 0, listOf(L("Hakuna"), L("Juu"), L("Chini, juu ya dock")))
+        section(L("Kurasa"))
+        choice(L("Mwondoko wa kurasa"), "effect", 0, listOf(L("Kawaida"), L("Mchemraba"), L("Kufifia"), L("Kupungua"), L("Kina")))
+        choice(L("Alama ya ukurasa"), "dots", 0, listOf(L("Vidoti"), L("Mstari"), L("Hakuna")))
+        toggle(L("Zungusha kurasa"), "loop", false, L("Baada ya ukurasa wa mwisho, rudi wa kwanza"))
+        toggle(L("Picha ya nyuma isogee na kurasa"), "parallax", true)
+        section(L("Widget na vingine"))
+        slider(L("Mviringo wa kona za widget"), "widgetRadius", Prefs.widgetRadius, 0, 40, "")
+        toggle(L("Weka app mpya Home"), "autoAdd", true)
+        toggle(L("Funga mpangilio"), "locked", false, L("Ikoni hazitahamishika"))
+        toggle(L("Kivuli juu na chini"), "homeShadow", false, L("Husaidia saa na betri kuonekana kwenye picha yenye mwanga"))
+        reset("iconPct", "labels", "homeText", "darkText", "cols", "rows", "homePadX", "homePadY", "homeSearch", "effect", "dots", "loop", "parallax", "widgetRadius", "autoAdd", "locked", "homeShadow")
+    }
+
+    private fun dockPage() {
+        title(L("Dock"))
+        if (!Layout.exists || Layout.dock.isEmpty()) Layout.load()
+        val again = preview(150.dp) { f ->
+            val r = row(this)
+            val apps = Layout.dock.mapNotNull { Apps[it.key] }.ifEmpty { Apps.visible }.take(Prefs.dockMax)
+            if (Prefs.dockGlass) r.background = dockBack()
+            sample(apps, dockPx, Prefs.dockLabels, r, dockHeight, Prefs.dockText)
+            if (Prefs.dockOn) f.addView(r, fp(MATCH, dockHeight, Gravity.CENTER, Prefs.dockSide.dp, 0, Prefs.dockSide.dp, 0))
+        }
+        section("", L("Ukizima, app za dock bado zipo kwenye orodha ya app zote."))
+        toggle(L("Onyesha dock"), "dockOn", true, after = again)
+        section(L("Ikoni"))
+        toggle(L("Fuata ukubwa wa Home"), "dockMatch", false, after = { draw() })
+        if (!Prefs.dockMatch) slider(L("Ukubwa wa ikoni"), "dockPct", Prefs.dockPct, 40, 130, "%", again)
+        num(L("Idadi ya app"), "dockMax", 4, 3..7)
+        toggle(L("Majina ya app"), "dockLabels", false, after = again)
+        slider(L("Ukubwa wa maandishi"), "dockText", Prefs.dockText, 8, 18, "", again)
+        section(L("Umbo na nyuma"))
+        toggle(L("Kioo cha nyuma"), "dockGlass", true, after = again)
+        slider(L("Uzito wa kioo"), "dockAlpha", Prefs.dockAlpha, 0, 90, "%", again)
+        slider(L("Nafasi ya juu na chini"), "dockPad", Prefs.dockPad, 2, 30, "", again)
+        slider(L("Nafasi ya pembeni"), "dockSide", Prefs.dockSide, 0, 48, "", again)
+        slider(L("Mviringo wa kona"), "dockRadius", Prefs.dockRadius, 0, 50, "", again)
+        reset("dockOn", "dockMatch", "dockPct", "dockMax", "dockLabels", "dockText", "dockGlass", "dockAlpha", "dockPad", "dockSide", "dockRadius")
+    }
+
+    private fun listPage() {
+        title(L("Orodha ya app zote"))
+        val again = preview(200.dp) { f ->
+            val c = column(this)
+            c.setBackgroundColor(drawerBack)
+            c.setPadding(8.dp, 8.dp, 8.dp, 0)
+            val black = Prefs.drawerColor == 2 && Prefs.drawerDark > 45
+            for (l in Apps.sorted().take(Prefs.drawerCols * 3).chunked(Prefs.drawerCols)) {
+                val r = row(this)
+                sample(l, drawerPx, Prefs.drawerLabels, r, drawerCell, Prefs.drawerText, black)
+                for (n in l.size until Prefs.drawerCols) r.addView(View(this), lp(0, 1, 1f))
+                c.addView(r, lp(MATCH, drawerCell))
+            }
+            f.addView(c, fp(MATCH, MATCH))
+        }
+        section(L("Ikoni"))
+        toggle(L("Fuata ukubwa wa Home"), "drawerMatch", false, after = { draw() })
+        if (!Prefs.drawerMatch) slider(L("Ukubwa wa ikoni"), "drawerPct", Prefs.drawerPct, 40, 130, "%", again)
+        toggle(L("Majina ya app"), "drawerLabels", true, after = again)
+        slider(L("Ukubwa wa maandishi"), "drawerText", Prefs.drawerText, 8, 18, "", again)
+        section(L("Mtindo"))
+        choice(L("Mtindo wa orodha"), "drawerStyle", 0, listOf(L("Gridi ya wima"), L("Orodha yenye majina"), L("Kurasa za pembeni")))
+        num(L("Ikoni kwa upana"), "drawerCols", 4, 3..7)
+        if (Prefs.drawerStyle == 2) num(L("Ikoni kwa urefu"), "drawerRows", 5, 3..8)
+        else slider(L("Nafasi kati ya mistari"), "drawerGap", Prefs.drawerGap, 4, 48, "", again)
+        choice(L("Mwondoko wa kufungua"), "drawerAnim", 0, listOf(L("Panda juu"), L("Kukua"), L("Kufifia")))
+        section(L("Rangi"))
+        choice(L("Rangi ya nyuma"), "drawerColor", 0, listOf(L("Nyeusi"), L("Rangi ya mandhari"), L("Nyeupe")))
+        slider(L("Uzito wa rangi"), "drawerDark", Prefs.drawerDark, 0, 100, "%", again)
+        section(L("Mpangilio"))
+        choice(L("Panga app kwa"), "drawerSort", 0, listOf("A - Z", L("Zinazotumika zaidi"), L("Mpya kwanza")))
+        toggle(L("App unazotumia zaidi juu"), "drawerTop", false, L("Mstari mmoja wa haraka juu ya orodha"))
+        toggle(L("Folda za makundi"), "drawerFolders", false, L("Hupanga app zako kwenye folda, folda zikiwa kwanza"))
+        toggle(L("Vichupo vya makundi"), "drawerTabs", false, L("Mawasiliano, Fedha, Kazi na mengine"))
+        toggle(L("Herufi za pembeni"), "drawerLetters", true, L("Huonekana ukipanga kwa A - Z"))
+        nav(L("Programu zilizofichwa"), null) { unlock() }
+        section(L("Tafuta"))
+        val old = if (Prefs.drawerBar in 0..2) Prefs.drawerBar else 1
+        choice(L("Kisanduku cha kutafuta"), "drawerBar", old, listOf(L("Hakuna"), L("Juu"), L("Chini")))
+        toggle(L("Fungua kibodi moja kwa moja"), "drawerKeyboard", false, L("Kwa kisanduku cha juu"))
+        toggle(L("Vuta chini kutafuta"), "drawerPull", false, L("Ukizima, kuvuta chini hufunga orodha"))
+        section(L("Zaidi"))
+        toggle(L("Jifunge app ikifunguliwa"), "drawerClose", true)
+        toggle(L("Kumbuka nilipoishia"), "drawerKeep", false, L("Isirudi mwanzo kila ikifunguliwa"))
+        nav(L("Namna ya kufungua orodha"), L("Chagua ishara")) { go("gestures") }
+        reset("drawerMatch", "drawerPct", "drawerLabels", "drawerText", "drawerStyle", "drawerCols", "drawerRows", "drawerGap", "drawerAnim", "drawerColor", "drawerDark", "drawerSort",
+            "drawerTop", "drawerFolders", "drawerTabs", "drawerLetters", "drawerBar", "drawerSearch", "drawerKeyboard", "drawerPull", "drawerClose", "drawerKeep")
+    }
+
+    private fun folderPage() {
+        title(L("Folda"))
+        val again = preview(210.dp) { f ->
+            val some = Apps.visible.take(8)
+            val r = row(this)
+            r.addView(CellView(this, Icons.folder(some.map { it.key }), L("Folda"), true, iconPx), lp(92.dp, 110.dp))
+            val c = column(this)
+            c.background = glass(if (Prefs.folderFull == 1) 0f else Prefs.folderRadius.toFloat(), Prefs.folderAlpha * 255 / 100)
+            c.clipToOutline = true
+            c.setPadding(6.dp, 8.dp, 6.dp, 8.dp)
+            if (Prefs.folderName) c.addView(text(this, L("Folda"), 17f, bold = true).also { it.gravity = Gravity.CENTER }, lp(MATCH, 28.dp))
+            val h = folderPx + (if (Prefs.folderLabels) labelH(Prefs.folderText) else 2.dp) + 8.dp
+            for (l in some.take(Prefs.folderCols * 2).chunked(Prefs.folderCols)) {
+                val x = row(this)
+                sample(l, folderPx, Prefs.folderLabels, x, h, Prefs.folderText)
+                for (n in l.size until Prefs.folderCols) x.addView(View(this), lp(0, 1, 1f))
+                c.addView(x, lp(MATCH, h))
+            }
+            r.addView(c, lp(0, WRAP, 1f))
+            f.addView(r, fp(MATCH, WRAP, Gravity.CENTER, 0, 0, 10.dp, 0))
+        }
+        section(L("Ikoni za ndani"))
+        toggle(L("Fuata ukubwa wa Home"), "folderMatch", true, after = { draw() })
+        if (!Prefs.folderMatch) slider(L("Ukubwa wa ikoni"), "folderPct", Prefs.folderPct, 40, 130, "%", again)
+        toggle(L("Majina ya app"), "folderLabels", true, after = again)
+        slider(L("Ukubwa wa maandishi"), "folderText", Prefs.folderText, 8, 18, "", again)
+        num(L("Ikoni kwa upana"), "folderCols", 3, 2..5)
+        section(L("Dirisha la folda"))
+        choice(L("Namna ya kufunguka"), "folderFull", 0, listOf(L("Dirisha"), L("Skrini nzima")))
+        slider(L("Mviringo wa kona"), "folderRadius", Prefs.folderRadius, 0, 50, "", again)
+        slider(L("Uzito wa kioo"), "folderAlpha", Prefs.folderAlpha, 0, 90, "%", again)
+        toggle(L("Onyesha jina la folda"), "folderName", true, after = again)
+        choice(L("Kutelezesha"), "folderScroll", 0, listOf(L("Juu na chini"), L("Pembeni kwa kurasa")))
+        section(L("Folda ikiwa Home"))
+        choice(L("Mwonekano wa ikoni ya folda"), "folderIcon", 0, listOf(L("Ikoni 9 ndogo"), L("Ikoni 4"), L("Rundo")))
+        reset("folderMatch", "folderPct", "folderLabels", "folderText", "folderCols", "folderFull", "folderRadius", "folderAlpha", "folderName", "folderScroll", "folderIcon")
+    }
+
+    private fun lookPage() {
+        title(L("Mwonekano"))
+        section(L("Ikoni"))
         nav(L("Mandhari"), L("Picha ya nyuma, rangi na ikoni kwa mguso mmoja")) { go("themes") }
         choice(L("Umbo la ikoni"), "shape", 0, listOf("Squircle", L("Duara"), L("Mraba wenye kona"), L("Asili ya app")), icons = true)
         choice(L("Rangi ya ikoni"), "iconStyle", 0, listOf(L("Kawaida"), L("Rangi ya mandhari"), L("Nyeusi na nyeupe")), icons = true)
@@ -240,27 +449,94 @@ class SettingsActivity : Activity() {
                 draw()
             }.show()
         }
-        toggle(L("Maandishi meusi"), "darkText", false, L("Kwa picha ya nyuma yenye mwanga"))
+        section(L("Miondoko"))
+        choice(L("App ikifunguka"), "appAnim", 0, listOf(L("Kutoka kwenye ikoni"), L("Kukua"), L("Kufifia"), L("Ya simu"), L("Hakuna")))
+        toggle(L("Zima miondoko yote"), "noAnim", false, L("Hufanya simu ya zamani iwe nyepesi"))
         toggle(L("Ukungu wa kioo"), "blur", true, L("Android 12 au zaidi"))
+        toggle(L("Skrini izunguke na simu"), "rotate", false)
+        section(L("Kupanga ikoni"))
+        toggle(L("Njia za mkato kwenye menyu"), "menuShortcuts", true, L("Unapobonyeza ikoni kwa muda"))
+        toggle(L("Maeneo ya kuachia"), "dropTargets", false, L("Ukiburuta ikoni, Ondoa, Taarifa na Futa huonekana juu"))
+        toggle(L("Kitufe cha kurudisha"), "undo", true, L("Sekunde 5 za kurudisha kitu ulichokiondoa"))
+        section(L("Bar ya juu ya simu"))
+        toggle(L("Onyesha bar ya juu"), "statusBar", true, L("Saa, betri na arifa ukiwa Home"))
+        toggle(L("Bar ya juu iwe wazi"), "statusClear", true, L("Ukizima inakuwa nyeusi"))
+        toggle(L("Bar ya chini iwe wazi"), "navClear", true, L("Ukizima inakuwa nyeusi"))
+        choice(L("Alama za bar ya juu"), "darkIcons", 0, listOf(L("Yenyewe"), L("Nyeupe"), L("Nyeusi")))
+        reset("shape", "iconStyle", "pack", "appAnim", "noAnim", "blur", "rotate", "menuShortcuts", "dropTargets", "undo", "statusBar", "statusClear", "navClear", "darkIcons")
+    }
 
-        val acts = listOf(L("Hakuna"), L("App zote"), L("Tafuta"), L("Arifa"), L("Funga skrini"), L("Mipangilio"), L("Ukurasa wa Leo"))
-        section(L("Ishara"))
-        choice(L("Telezesha juu"), "gUp", 1, acts)
-        choice(L("Telezesha chini"), "gDown", 2, acts)
-        choice(L("Gusa mara mbili"), "gDouble", 4, acts)
+    private val actNames get() = listOf(
+        0 to L("Hakuna"), 1 to L("App zote"), 2 to L("Tafuta"), 3 to L("Arifa"), 9 to L("Vidhibiti vya haraka"), 10 to L("App za karibuni"),
+        4 to L("Funga skrini"), 8 to L("Tochi"), 6 to L("Ukurasa wa Leo"), 5 to L("Mipangilio"), 7 to L("Fungua app"))
+
+    private fun gestureRow(name: String, key: String, def: Int) {
+        val n = Prefs.i(key, def)
+        val now = if (n == 7) Apps[Prefs.s(key + "App", "")]?.label ?: L("Hakuna") else actNames.firstOrNull { it.first == n }?.second ?: L("Hakuna")
+        nav(name, now) {
+            AlertDialog.Builder(this).setTitle(name).setItems(actNames.map { it.second }.toTypedArray()) { _, i ->
+                val pick = actNames[i].first
+                if (pick != 7) { Prefs.put(key, pick); draw() }
+                else {
+                    val apps = Apps.visible
+                    AlertDialog.Builder(this).setTitle(L("Chagua app")).setItems(apps.map { it.label }.toTypedArray()) { _, k ->
+                        Prefs.put(key + "App", apps[k].key)
+                        Prefs.put(key, 7)
+                        draw()
+                    }.setNegativeButton(L("Ghairi"), null).show()
+                }
+            }.setNegativeButton(L("Ghairi"), null).show()
+        }
+    }
+
+    private fun gesturePage() {
+        title(L("Ishara"))
+        section(L("Kitufe cha Home"), L("Hufanya kazi ukiwa tayari kwenye ukurasa wa kwanza."))
+        gestureRow(L("Kitufe cha Home"), "gHome", 0)
+        section(L("Kidole kimoja"))
+        gestureRow(L("Telezesha juu"), "gUp", 1)
+        gestureRow(L("Telezesha chini"), "gDown", 2)
+        gestureRow(L("Gusa mara mbili"), "gDouble", 4)
+        gestureRow(L("Gusa mara mbili na telezesha juu"), "gTapUp", 0)
+        gestureRow(L("Gusa mara mbili na telezesha chini"), "gTapDown", 0)
+        section(L("Vidole viwili"))
+        gestureRow(L("Vidole viwili juu"), "gTwoUp", 0)
+        gestureRow(L("Vidole viwili chini"), "gTwoDown", 0)
+        gestureRow(L("Bana ndani"), "gPinchIn", 0)
+        gestureRow(L("Tanua nje"), "gPinchOut", 0)
+        gestureRow(L("Zungusha kushoto"), "gTurnLeft", 0)
+        gestureRow(L("Zungusha kulia"), "gTurnRight", 0)
+        section(L("Ruhusa"), L("Inahitajika kwa Funga skrini na App za karibuni."))
         line(L("Ruhusa ya kufunga skrini"), if (LockService.on) L("Imewashwa") else L("Washa \"Mac Home Lock\" kwenye Accessibility"), null) {
             Apps.open(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        reset("gHome", "gUp", "gDown", "gDouble", "gTapUp", "gTapDown", "gTwoUp", "gTwoDown", "gPinchIn", "gPinchOut", "gTurnLeft", "gTurnRight")
+    }
 
-        section(L("Namba za arifa"), L("Mac Home huhesabu arifa tu. Haihifadhi wala kutuma ujumbe wako popote."))
-        choice(L("Aina"), "badges", 1, listOf(L("Zima"), L("Namba"), L("Kidoti")))
-        val allowed = (Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: "")
-            .contains(ComponentName(this, BadgeService::class.java).flattenToString())
-        line(L("Ruhusa ya arifa"), if (allowed) L("Imewashwa") else L("Gusa kuwasha, vinginevyo namba hazitaonekana"), null) {
-            Apps.open(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    private fun leoPage() {
+        title(L("Ukurasa wa Leo"))
+        section("")
+        toggle(L("Onyesha ukurasa wa Leo"), "today", true, L("Kushoto kabisa mwa Home"))
+        section(L("Vilivyomo"))
+        toggle(L("Kisanduku cha kutafuta"), "leoSearch", true)
+        choice(L("App unazotumia zaidi"), "leoApps", 1, listOf(L("Hakuna"), L("Mstari 1"), L("Mistari 2"), L("Mistari 3")))
+        toggle(L("Saa na salamu"), "leoClock", true)
+        toggle(L("Kalenda ya mwezi"), "leoCal", true)
+        toggle(L("Betri"), "leoBattery", true)
+        toggle(L("Matukio ya kalenda"), "leoEvents", false, L("Matukio ya siku saba zijazo kutoka kalenda ya simu")) { on ->
+            if (on && checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), 6)
+                false
+            } else true
         }
+        toggle(L("Kumbukumbu"), "leoNote", true)
+        toggle(L("Vidhibiti"), "leoTools", true, L("Tochi, Wi-Fi, Bluetooth, sauti na mengine"))
+        reset("today", "leoSearch", "leoApps", "leoClock", "leoCal", "leoBattery", "leoEvents", "leoNote", "leoTools")
+    }
 
-        section(L("Tafuta"))
+    private fun searchPage() {
+        title(L("Tafuta"))
+        section(L("Vyanzo"))
         toggle(L("Tafuta watu kwenye contacts"), "contacts", false, L("Kugusa jina hufungua app ya simu")) { on ->
             if (on && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 5)
@@ -268,11 +544,28 @@ class SettingsActivity : Activity() {
             } else true
         }
 
-        section(L("Faragha"))
-        nav(L("Programu zilizofichwa"), Prefs.set("hidden").size.let { n ->
-            if (Prefs.lang == 1) "$n hidden. Opens with your fingerprint or phone PIN" else "$n zimefichwa. Hufunguliwa kwa alama ya kidole au PIN ya simu" }) { unlock() }
+        choice(L("Injini ya mtandao"), "engine", 0, listOf("Google", "DuckDuckGo", "Bing"))
+        toggle(L("Tafuta mtandaoni"), "webOn", true)
+        toggle("Play Store", "storeOn", true)
+        toggle("YouTube", "tubeOn", true)
+        toggle(L("Ramani"), "mapsOn", true)
+        reset("contacts", "engine", "webOn", "storeOn", "tubeOn", "mapsOn")
+    }
 
-        section(L("Hifadhi nakala"), L("Widget za Android hazihami na nakala. Utaziongeza upya kwenye simu nyingine."))
+    private fun badgePage() {
+        title(L("Namba za arifa"))
+        section("", L("Mac Home huhesabu arifa tu. Haihifadhi wala kutuma ujumbe wako popote."))
+        choice(L("Aina"), "badges", 1, listOf(L("Zima"), L("Namba"), L("Kidoti")))
+        val allowed = (Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: "")
+            .contains(ComponentName(this, BadgeService::class.java).flattenToString())
+        line(L("Ruhusa ya arifa"), if (allowed) L("Imewashwa") else L("Gusa kuwasha, vinginevyo namba hazitaonekana"), null) {
+            Apps.open(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+    }
+
+    private fun backupPage() {
+        title(L("Hifadhi nakala"))
+        section("", L("Widget za Android hazihami na nakala. Utaziongeza upya kwenye simu nyingine."))
         nav(L("Hifadhi mipangilio"), L("Mpangilio wa ikoni, folda na mipangilio yote")) {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -288,93 +581,13 @@ class SettingsActivity : Activity() {
                 .setPositiveButton(L("Panga upya")) { _, _ -> Prefs.put("layout", ""); toast(L("Rudi Home kuona mpangilio mpya")) }
                 .setNegativeButton(L("Ghairi"), null).show()
         }
-
-        section(L("Kuhusu"))
-        nav(L("Badili launcher"), null) { Apps.open(this, Intent(Settings.ACTION_HOME_SETTINGS)) }
-        val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
-        line(L("Toleo"), null, text(this, v ?: "", 15f, dim), null)
-    }
-
-    private fun homePage() {
-        title(L("Skrini ya Home"))
-        val again = preview(120.dp) { f ->
-            val r = row(this)
-            sample(Apps.visible.take(Prefs.cols), iconPx, Prefs.labels, r, 110.dp)
-            f.addView(r, fp(MATCH, WRAP, Gravity.CENTER, 8.dp, 0, 8.dp, 0))
-        }
-        section(L("Ikoni"))
-        slider(L("Ukubwa wa ikoni"), "iconPct", Prefs.iconPct, 40, 130, "%", again)
-        choice(L("Ikoni kwa upana"), "cols", 4, nums(3..6).map { "$it" }, nums(3..6))
-        choice(L("Ikoni kwa urefu"), "rows", 6, nums(4..8).map { "$it" }, nums(4..8))
-        toggle(L("Majina ya app"), "labels", true, after = again)
-        toggle(L("Weka app mpya Home"), "autoAdd", true)
-        toggle(L("Funga mpangilio"), "locked", false, L("Ikoni hazitahamishika"))
-        section(L("Kurasa"))
-        choice(L("Mwondoko wa kurasa"), "effect", 0, listOf(L("Kawaida"), L("Mchemraba"), L("Kufifia"), L("Kupungua"), L("Kina")))
-        toggle(L("Picha ya nyuma isogee na kurasa"), "parallax", true)
-        toggle(L("Ukurasa wa Leo"), "today", true, L("Kushoto kabisa: saa, vidhibiti, kumbukumbu"))
-    }
-
-    private fun dockPage() {
-        title(L("Dock"))
-        if (!Layout.exists || Layout.dock.isEmpty()) Layout.load()
-        val again = preview(150.dp) { f ->
-            val r = row(this)
-            val apps = Layout.dock.mapNotNull { Apps[it.key] }.ifEmpty { Apps.visible.take(Prefs.dockMax) }
-            if (Prefs.dockGlass) r.background = dockBack()
-            sample(apps, dockPx, Prefs.dockLabels, r, dockHeight)
-            if (Prefs.dockOn) f.addView(r, fp(MATCH, dockHeight, Gravity.CENTER, Prefs.dockSide.dp, 0, Prefs.dockSide.dp, 0))
-        }
-        section("", L("Ukizima, app za dock bado zipo kwenye orodha ya app zote."))
-        toggle(L("Onyesha dock"), "dockOn", true, after = again)
-        section(L("Ikoni"))
-        slider(L("Ukubwa wa ikoni"), "dockPct", Prefs.dockPct, 40, 130, "%", again)
-        choice(L("Idadi ya app"), "dockMax", 4, nums(3..6).map { "$it" }, nums(3..6))
-        toggle(L("Majina ya app"), "dockLabels", false, after = again)
-        section(L("Umbo na nyuma"))
-        toggle(L("Kioo cha nyuma"), "dockGlass", true, after = again)
-        slider(L("Uzito wa kioo"), "dockAlpha", Prefs.dockAlpha, 0, 90, "%", again)
-        slider(L("Nafasi ya juu na chini"), "dockPad", Prefs.dockPad, 2, 30, "", again)
-        slider(L("Nafasi ya pembeni"), "dockSide", Prefs.dockSide, 0, 48, "", again)
-        slider(L("Mviringo wa kona"), "dockRadius", Prefs.dockRadius, 0, 50, "", again)
-        reset("dockOn", "dockPct", "dockMax", "dockLabels", "dockGlass", "dockAlpha", "dockPad", "dockSide", "dockRadius")
-    }
-
-    private fun listPage() {
-        title(L("Orodha ya app zote"))
-        val again = preview(210.dp) { f ->
-            val c = column(this)
-            val h = drawerPx + (if (Prefs.drawerLabels) 20.dp else 2.dp) + Prefs.drawerGap.dp
-            c.setBackgroundColor(((Prefs.drawerDark * 255 / 100) shl 24) or 0x101218)
-            c.setPadding(8.dp, 8.dp, 8.dp, 0)
-            for (l in Apps.sorted().take(Prefs.drawerCols * 3).chunked(Prefs.drawerCols)) {
-                val r = row(this)
-                sample(l, drawerPx, Prefs.drawerLabels, r, h)
-                for (n in l.size until Prefs.drawerCols) r.addView(View(this), lp(0, 1, 1f))
-                c.addView(r, lp(MATCH, h))
-            }
-            f.addView(c, fp(MATCH, MATCH))
-        }
-        section(L("Ikoni"))
-        slider(L("Ukubwa wa ikoni"), "drawerPct", Prefs.drawerPct, 40, 130, "%", again)
-        choice(L("Ikoni kwa upana"), "drawerCols", 4, nums(3..6).map { "$it" }, nums(3..6))
-        slider(L("Nafasi kati ya mistari"), "drawerGap", Prefs.drawerGap, 4, 48, "", again)
-        toggle(L("Majina ya app"), "drawerLabels", true, after = again)
-        section(L("Mpangilio"))
-        choice(L("Panga app kwa"), "drawerSort", 0, listOf("A - Z", L("Zinazotumika zaidi"), L("Mpya kwanza")))
-        toggle(L("Herufi za pembeni"), "drawerLetters", true, L("Huonekana ukipanga kwa A - Z"))
-        section(L("Tafuta"))
-        toggle(L("Kisanduku cha kutafuta"), "drawerSearch", true)
-        toggle(L("Fungua kibodi moja kwa moja"), "drawerKeyboard", false)
-        section(L("Nyuma"))
-        slider(L("Giza la nyuma"), "drawerDark", Prefs.drawerDark, 0, 100, "%", again)
-        reset("drawerPct", "drawerCols", "drawerGap", "drawerLabels", "drawerSort", "drawerLetters", "drawerSearch", "drawerKeyboard", "drawerDark")
     }
 
     private fun reset(vararg keys: String) {
         section("")
         nav(L("Rudisha ya mwanzo"), L("Kwa ukurasa huu tu")) {
             for (k in keys) Prefs.remove(k)
+            if ("shape" in keys) Prefs.iconVersion++
             draw()
         }
     }
@@ -478,7 +691,7 @@ class SettingsActivity : Activity() {
     override fun onStop() {
         super.onStop()
         // ukitoka kwenye ukurasa huu, PIN itahitajika tena
-        if (page == "hidden") page = "main"
+        if (page == "hidden") { page = "main"; trail.clear() }
     }
 
     @Deprecated("Deprecated in Java")
@@ -503,6 +716,8 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(rq: Int, p: Array<out String>, g: IntArray) {
         if (rq == 5 && g.firstOrNull() == PackageManager.PERMISSION_GRANTED) { Prefs.put("contacts", true); draw() }
+        else if (rq == 6 && g.firstOrNull() == PackageManager.PERMISSION_GRANTED) { Prefs.put("leoEvents", true); draw() }
+        else if (rq == 6) toast(L("Ruhusa ya kalenda haijatolewa"))
         else if (rq == 5) toast(L("Ruhusa ya contacts haijatolewa"))
     }
 

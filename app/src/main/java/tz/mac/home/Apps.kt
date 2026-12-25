@@ -119,7 +119,13 @@ object Apps {
                 val p = IntArray(2)
                 v.getLocationOnScreen(p)
                 r = Rect(p[0], p[1], p[0] + v.width, p[1] + v.height)
-                opts = android.app.ActivityOptions.makeClipRevealAnimation(v, 0, 0, v.width, v.height).toBundle()
+                opts = when (Prefs.appAnim) {
+                    1 -> android.app.ActivityOptions.makeScaleUpAnimation(v, 0, 0, v.width, v.height).toBundle()
+                    2 -> android.app.ActivityOptions.makeCustomAnimation(c, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
+                    3 -> null
+                    4 -> android.app.ActivityOptions.makeCustomAnimation(c, 0, 0).toBundle()
+                    else -> android.app.ActivityOptions.makeClipRevealAnimation(v, 0, 0, v.width, v.height).toBundle()
+                }
             }
             la.startMainActivity(a.comp, a.user, r, opts)
             uses[a.key] = (uses[a.key] ?: 0) + 1
@@ -177,6 +183,12 @@ object Apps {
                 p.any("office", "docs", "sheets", "drive", "gmail", "mail", "calendar", "notes", "keep", "pdf", "claude", "chatgpt", "openai", "anthropic", "github") -> "Kazi"
             else -> "Zana"
         }
+    }
+
+    val GROUPS = listOf("Machembe", "Mawasiliano", "Fedha", "Kazi", "Burudani", "Picha na Video", "Michezo", "Manunuzi", "Safari", "Habari", "Zana")
+    fun groups(): List<Pair<String, List<AppInfo>>> {
+        val by = visible.groupBy { it.category }
+        return GROUPS.mapNotNull { g -> by[g]?.let { Pair(g, it) } }
     }
 
     /** Mpangilio wa mara ya kwanza: dock, kadi mbili juu, kisha app muhimu. */
@@ -326,16 +338,28 @@ object Icons {
         c.drawPath(shape(s.toFloat(), if (Prefs.shape == 3) 0 else Prefs.shape), p)
         p.color = Color.WHITE
         val round = Prefs.shape == 1
+        if (Prefs.folderIcon == 2) {
+            // rundo: ikoni tatu zilizopandana
+            val l = keys.mapNotNull { Apps[it] }.take(3)
+            for (n in l.indices.reversed()) {
+                val w = s * (.58f - .09f * n)
+                val x = s * (.14f + .19f * n)
+                val y = s * (.25f - .05f * n)
+                c.drawBitmap(l[n].icon, null, RectF(x, y, x + w, y + w), p)
+            }
+            return out
+        }
+        val per = if (Prefs.folderIcon == 1) 2 else 3
         val pad = s * (if (round) .2f else .13f)
         val gap = s * .05f
-        val w = (s - 2 * pad - 2 * gap) / 3
+        val w = (s - 2 * pad - (per - 1) * gap) / per
         var n = 0
         for (k in keys) {
             val a = Apps[k] ?: continue
-            val x = pad + (n % 3) * (w + gap)
-            val y = pad + (n / 3) * (w + gap)
+            val x = pad + (n % per) * (w + gap)
+            val y = pad + (n / per) * (w + gap)
             c.drawBitmap(a.icon, null, RectF(x, y, x + w, y + w), p)
-            if (++n == 9) break
+            if (++n == per * per) break
         }
         return out
     }

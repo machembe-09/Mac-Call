@@ -54,7 +54,25 @@ fun buildToday(h: HomeActivity): View {
     val n = Calendar.getInstance()
     col.addView(text(h, L("Leo"), 34f, ink, true))
     col.addView(text(h, DAYS[n.get(Calendar.DAY_OF_WEEK) - 1] + ", " + n.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[n.get(Calendar.MONTH)], 16f, ink))
-    col.addView(searchPill(h, L("Tafuta")), lp(MATCH, 46.dp, t = 14.dp))
+    if (Prefs.b("leoSearch", true)) col.addView(searchPill(h, L("Tafuta")), lp(MATCH, 46.dp, t = 14.dp))
+    val often = Prefs.i("leoApps", 1)
+    if (often > 0) {
+        val box = column(h)
+        box.background = glass(24f, 0x3D)
+        box.setPadding(6.dp, 8.dp, 6.dp, 6.dp)
+        for (r in Apps.top(often * 4).chunked(4)) {
+            val l = row(h)
+            for (n in 0..3) {
+                val a = r.getOrNull(n)
+                if (a == null) { l.addView(View(h), lp(0, 1, 1f)); continue }
+                val c = CellView(h, a.icon, a.label, true, 52.dp)
+                c.setOnClickListener { Apps.launch(h, a, c) }
+                l.addView(c, lp(0, 82.dp, 1f))
+            }
+            box.addView(l, lp(MATCH, WRAP))
+        }
+        col.addView(box, lp(MATCH, WRAP, t = 14.dp))
+    }
 
     fun card(kind: String): Boxed {
         val k = InfoCard(h, kind)
@@ -63,14 +81,34 @@ fun buildToday(h: HomeActivity): View {
         b.onTap = { k.tapped() }
         return b
     }
-    col.addView(card("digital"), lp(MATCH, 150.dp, t = 14.dp))
-    val two = row(h)
-    for (k in arrayOf("cal", "battery")) {
-        val s = Square(h)
-        s.addView(card(k), fp(MATCH, MATCH))
-        two.addView(s, lp(0, WRAP, 1f, l = if (k == "battery") 14.dp else 0))
+    if (Prefs.b("leoClock", true)) col.addView(card("digital"), lp(MATCH, 150.dp, t = 14.dp))
+    val pair = ArrayList<String>()
+    if (Prefs.b("leoCal", true)) pair.add("cal")
+    if (Prefs.b("leoBattery", true)) pair.add("battery")
+    if (pair.isNotEmpty()) {
+        val two = row(h)
+        for ((n, k) in pair.withIndex()) {
+            val s = Square(h)
+            s.addView(card(k), fp(MATCH, MATCH))
+            two.addView(s, lp(0, WRAP, 1f, l = if (n > 0) 14.dp else 0))
+        }
+        if (pair.size == 1) two.addView(View(h), lp(0, 1, 1f, l = 14.dp))
+        col.addView(two, lp(MATCH, WRAP, t = 14.dp))
     }
-    col.addView(two, lp(MATCH, WRAP, t = 14.dp))
+    val ev = events(h)
+    if (ev != null) {
+        val box = column(h)
+        box.background = rounded(0xF2FFFFFF.toInt(), 24f)
+        box.setPadding(18.dp, 14.dp, 18.dp, 14.dp)
+        box.addView(text(h, L("Matukio yajayo"), 14f, 0xFFD7232A.toInt(), true))
+        if (ev.isEmpty()) box.addView(text(h, L("Hakuna tukio kwa siku saba zijazo"), 15f, 0xFF6B707A.toInt()), lp(MATCH, WRAP, t = 6.dp))
+        for ((w, s) in ev) {
+            box.addView(text(h, s, 16f, 0xFF16181D.toInt(), true), lp(MATCH, WRAP, t = 8.dp))
+            box.addView(text(h, w, 13f, 0xFF6B707A.toInt()))
+        }
+        box.setOnClickListener { Apps.open(h, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) }
+        col.addView(box, lp(MATCH, WRAP, t = 14.dp))
+    }
 
     // vidhibiti
     val box = column(h)
@@ -105,7 +143,8 @@ fun buildToday(h: HomeActivity): View {
         }
         box.addView(l, lp(MATCH, WRAP))
     }
-    col.addView(box, lp(MATCH, WRAP, t = 14.dp))
+    val controls = Prefs.b("leoTools", true)
+    if (controls) col.addView(box, lp(MATCH, WRAP, t = 14.dp))
 
     // kumbukumbu fupi
     val note = column(h)
@@ -126,90 +165,228 @@ fun buildToday(h: HomeActivity): View {
     e.addTextChangedListener(watch { s -> val v = Prefs.version; Prefs.put("note", s); Prefs.version = v })
     note.addView(e, lp(MATCH, WRAP))
     // iko juu ya vidhibiti ili kibodi isiifunike
-    col.addView(note, col.childCount - 1, lp(MATCH, WRAP, t = 14.dp))
+    if (Prefs.b("leoNote", true)) col.addView(note, if (controls) col.childCount - 1 else col.childCount, lp(MATCH, WRAP, t = 14.dp))
     return sc
+}
+
+/** Matukio ya kalenda ya siku saba zijazo. null = kipengele kimezimwa au hakuna ruhusa. */
+private fun events(c: Context): List<Pair<String, String>>? {
+    if (!Prefs.b("leoEvents", false)) return null
+    if (c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+    val out = ArrayList<Pair<String, String>>()
+    try {
+        val now = System.currentTimeMillis()
+        val u = Uri.withAppendedPath(android.provider.CalendarContract.Instances.CONTENT_URI, "$now/${now + 7L * 86400000}")
+        c.contentResolver.query(u, arrayOf("title", "begin", "allDay"), null, null, "begin ASC")?.use { k ->
+            while (k.moveToNext() && out.size < 4) {
+                val d = Calendar.getInstance()
+                d.timeInMillis = k.getLong(1)
+                val day = DAYS[d.get(Calendar.DAY_OF_WEEK) - 1] + ", " + d.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[d.get(Calendar.MONTH)]
+                val at = d.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0') + ":" + d.get(Calendar.MINUTE).toString().padStart(2, '0')
+                out.add(Pair(if (k.getInt(2) == 1) day else "$day, $at", k.getString(0) ?: ""))
+            }
+        }
+    } catch (_: Exception) {}
+    return out
 }
 
 private fun panel(c: Context, panel: String, old: String) = Apps.open(c, Intent(if (Build.VERSION.SDK_INT >= 29) panel else old))
 
 private var torchOn = false
-private fun torch(c: Context, v: View) {
+fun torch(c: Context, v: View?) {
     try {
         val cm = c.getSystemService(CameraManager::class.java)
         val id = cm.cameraIdList.first { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
         cm.setTorchMode(id, !torchOn)
         torchOn = !torchOn
-        v.background = rounded(if (torchOn) 0xFFE8A200.toInt() else 0x4D000000, 27f)
+        v?.background = rounded(if (torchOn) 0xFFE8A200.toInt() else 0x4D000000, 27f)
     } catch (_: Exception) { Toast.makeText(c, L("Tochi haipatikani sasa"), Toast.LENGTH_SHORT).show() }
 }
 
 // ---------------------------------------------------------------- Orodha ya app zote
 
+private var drawerPos = 0
+
 fun openDrawer(h: HomeActivity) {
+    val light = Prefs.drawerColor == 2 && Prefs.drawerDark > 45
+    val ink = if (light) 0xFF16181D.toInt() else Color.WHITE
     val layer = FrameLayout(h)
-    layer.setBackgroundColor(((Prefs.drawerDark * 255 / 100) shl 24) or 0x101218)
+    layer.setBackgroundColor(drawerBack)
     layer.isClickable = true
     val col = column(h)
     col.setPadding(0, h.top + 10.dp, 0, 0)
     val q = field(h, L("Tafuta app"))
-    if (Prefs.drawerSearch) col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
-    val body = FrameLayout(h)
-    val grid = GridView(h)
-    val cols = Prefs.drawerCols
-    val cellH = drawerPx + (if (Prefs.drawerLabels) 20.dp else 2.dp) + Prefs.drawerGap.dp
-    grid.numColumns = cols
-    grid.isVerticalScrollBarEnabled = false
-    grid.clipToPadding = false
-    val letters1 = Prefs.drawerLetters && Prefs.drawerSort == 0
-    grid.setPadding(8.dp, 4.dp, if (letters1) 26.dp else 8.dp, h.bottom + 20.dp)
-    grid.selector = rounded(0, 0f)
-    var list = Apps.sorted()
-    val ad = object : BaseAdapter() {
-        override fun getCount() = list.size
-        override fun getItem(p: Int): Any = list[p]
-        override fun getItemId(p: Int) = p.toLong()
-        override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
-            val a = list[p]
-            val c = CellView(h, a.icon, a.label, Prefs.drawerLabels, drawerPx)
-            c.badge = Badges.of(a.pkg)
-            c.layoutParams = AbsListView.LayoutParams(MATCH, cellH)
-            c.setOnClickListener { Apps.launch(h, a, c); h.close(layer) }
-            c.setOnLongClickListener { h.hideKeyboard(); h.press(c, Item(Item.APP, a.key), null); true }
-            return c
-        }
-    }
-    grid.adapter = ad
-    body.addView(grid, fp(MATCH, MATCH))
-    q.addTextChangedListener(watch { s -> list = if (s.isBlank()) Apps.sorted() else find(s); ad.notifyDataSetChanged() })
-    q.setOnEditorActionListener { _, _, _ -> list.firstOrNull()?.let { Apps.launch(h, it, null); h.close(layer) }; true }
+    if (light) { q.setTextColor(ink); q.setHintTextColor(0x99000000.toInt()); q.background = rounded(0x1F000000, 16f) }
+    if (Prefs.drawerBar != 0) col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
+    if (Prefs.drawerBar == 2) q.visibility = View.GONE
 
-    // herufi za pembeni
-    val letters = list.mapNotNull { it.label.firstOrNull()?.uppercaseChar() }.map { if (it.isLetter()) it else '#' }.distinct()
-    val side = column(h)
-    side.gravity = Gravity.CENTER
-    for (l in letters) {
-        val t = text(h, l.toString(), 11f, 0xCCFFFFFF.toInt(), true)
-        t.gravity = Gravity.CENTER
-        side.addView(t, lp(MATCH, 0, 1f).also { it.height = 0 })
+    var group: String? = null
+    val tabs = row(h)
+    val often = row(h)
+    val body = FrameLayout(h)
+    fun go(a: AppInfo, v: View?) { Apps.launch(h, a, v); if (Prefs.drawerClose) h.close(layer) }
+    fun cell(a: AppInfo): CellView {
+        val c = CellView(h, a.icon, a.label, Prefs.drawerLabels, drawerPx, light, Prefs.drawerText)
+        c.badge = Badges.of(a.pkg)
+        c.setOnClickListener { go(a, c) }
+        c.setOnLongClickListener { h.hideKeyboard(); h.press(c, Item(Item.APP, a.key), null); true }
+        return c
     }
-    side.setOnTouchListener { v, e ->
-        val i = (e.y / v.height * letters.size).toInt().coerceIn(0, (letters.size - 1).coerceAtLeast(0))
-        val l = letters.getOrNull(i)
-        val at = list.indexOfFirst { a -> val c = a.label.firstOrNull()?.uppercaseChar() ?: '#'; c == l || (l == '#' && !c.isLetter()) }
-        if (at >= 0) grid.setSelection(at)
-        true
+    fun folderCell(g: Pair<*, *>): CellView {
+        val name = g.first as String
+        val keys = (g.second as List<*>).map { (it as AppInfo).key }
+        val c = CellView(h, Icons.folder(keys), L(name), Prefs.drawerLabels, drawerPx, light, Prefs.drawerText)
+        c.setOnClickListener { h.hideKeyboard(); h.appPanel(L(name), keys, null) }
+        return c
     }
-    if (letters1) body.addView(side, fp(24.dp, minOf(letters.size * 19.dp, h.root.height * 3 / 5), Gravity.RIGHT or Gravity.CENTER_VERTICAL, b = h.bottom + 40.dp))
+
+    fun render() {
+        val s = q.text.toString()
+        val apps = (if (s.isBlank()) Apps.sorted() else find(s)).filter { group == null || it.category == group }
+        val items = ArrayList<Any>()
+        if (Prefs.drawerFolders && s.isBlank() && group == null) items.addAll(Apps.groups().filter { it.second.size > 1 })
+        val lead = items.size
+        items.addAll(apps)
+        often.visibility = if (Prefs.drawerTop && s.isBlank() && group == null) View.VISIBLE else View.GONE
+        body.removeAllViews()
+        val cols = Prefs.drawerCols
+        if (Prefs.drawerStyle == 2) {
+            // kurasa za pembeni
+            val pg = Pager(h)
+            val rows = Prefs.drawerRows
+            for (part in items.chunked(cols * rows)) {
+                val v = CellPage(h, cols, rows)
+                v.padX = 8.dp
+                part.forEachIndexed { n, a ->
+                    val c = if (a is AppInfo) cell(a) else folderCell(a as Pair<*, *>)
+                    c.tag = Item(Item.APP, x = n % cols, y = n / cols)
+                    v.addView(c)
+                }
+                pg.addView(v)
+            }
+            val ds = Dots(h)
+            pg.onScroll = { p -> ds.set(pg.childCount, p); drawerPos = p.toInt() }
+            pg.onSwipe = { up -> if (!up) { h.close(layer); if (Prefs.drawerPull) openSearch(h) } }
+            if (Prefs.drawerKeep && s.isBlank()) pg.current = drawerPos.coerceIn(0, (pg.childCount - 1).coerceAtLeast(0))
+            body.addView(pg, fp(MATCH, MATCH, b = h.bottom + 28.dp))
+            body.addView(ds, fp(MATCH, 20.dp, Gravity.BOTTOM, b = h.bottom + 6.dp))
+            return
+        }
+        val asList = Prefs.drawerStyle == 1
+        val letters1 = Prefs.drawerLetters && Prefs.drawerSort == 0 && s.isBlank()
+        val grid = GridView(h)
+        grid.numColumns = if (asList) 1 else cols
+        grid.isVerticalScrollBarEnabled = false
+        grid.clipToPadding = false
+        grid.setPadding(8.dp, 4.dp, if (letters1) 26.dp else 8.dp, h.bottom + 20.dp)
+        grid.selector = rounded(0, 0f)
+        grid.adapter = object : BaseAdapter() {
+            override fun getCount() = items.size
+            override fun getItem(p: Int): Any = items[p]
+            override fun getItemId(p: Int) = p.toLong()
+            override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
+                val a = items[p]
+                if (!asList) {
+                    val c = if (a is AppInfo) cell(a) else folderCell(a as Pair<*, *>)
+                    c.layoutParams = AbsListView.LayoutParams(MATCH, drawerCell)
+                    return c
+                }
+                val r = row(h)
+                val px = minOf(drawerPx, 52.dp)
+                r.setPadding(12.dp, 0, 12.dp, 0)
+                val i = ImageView(h)
+                val name = if (a is AppInfo) a.label else L((a as Pair<*, *>).first as String)
+                i.setImageBitmap(if (a is AppInfo) a.icon else Icons.folder(((a as Pair<*, *>).second as List<*>).map { (it as AppInfo).key }))
+                r.addView(i, lp(px, px))
+                r.addView(text(h, name, Prefs.drawerText + 4f, ink), lp(0, WRAP, 1f, l = 16.dp))
+                r.background = h.ripple()
+                r.layoutParams = AbsListView.LayoutParams(MATCH, px + Prefs.drawerGap.dp)
+                if (a is AppInfo) {
+                    r.setOnClickListener { go(a, i) }
+                    r.setOnLongClickListener { h.hideKeyboard(); h.press(r, Item(Item.APP, a.key), null); true }
+                } else {
+                    val f = folderCell(a as Pair<*, *>)
+                    r.setOnClickListener { f.performClick() }
+                }
+                return r
+            }
+        }
+        body.addView(grid, fp(MATCH, MATCH))
+        if (Prefs.drawerKeep && s.isBlank() && group == null) {
+            grid.setSelection(drawerPos)
+            grid.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { drawerPos = grid.firstVisiblePosition }
+            })
+        }
+        grid.setOnTouchListener(pullDown(h, layer) { grid.firstVisiblePosition == 0 && (grid.getChildAt(0)?.top ?: 0) >= 0 })
+        if (!letters1) return
+        val letters = apps.mapNotNull { it.label.firstOrNull()?.uppercaseChar() }.map { if (it.isLetter()) it else '#' }.distinct()
+        val side = column(h)
+        side.gravity = Gravity.CENTER
+        for (l in letters) {
+            val t = text(h, l.toString(), 11f, ink, true)
+            t.gravity = Gravity.CENTER
+            side.addView(t, lp(MATCH, 0, 1f))
+        }
+        side.setOnTouchListener { v, e ->
+            val i = (e.y / v.height * letters.size).toInt().coerceIn(0, (letters.size - 1).coerceAtLeast(0))
+            val l = letters.getOrNull(i)
+            val at = apps.indexOfFirst { a -> val c = a.label.firstOrNull()?.uppercaseChar() ?: '#'; c == l || (l == '#' && !c.isLetter()) }
+            if (at >= 0) grid.setSelection(lead + at)
+            true
+        }
+        body.addView(side, fp(24.dp, minOf(letters.size * 19.dp, h.root.height / 2), Gravity.RIGHT or Gravity.CENTER_VERTICAL, b = h.bottom + 40.dp))
+    }
+
+    if (Prefs.drawerTabs) {
+        val names = listOf<String?>(null) + Apps.groups().map { it.first }
+        fun paint() {
+            tabs.removeAllViews()
+            for (g in names) {
+                val on = g == group
+                val t = text(h, if (g == null) L("Zote") else L(g), 14f, if (on) Color.WHITE else ink, true)
+                t.gravity = Gravity.CENTER
+                t.setPadding(14.dp, 0, 14.dp, 0)
+                t.background = rounded(if (on) Prefs.accent else if (light) 0x1F000000 else 0x2EFFFFFF, 17f)
+                t.setOnClickListener { group = g; paint(); render() }
+                tabs.addView(t, lp(WRAP, 34.dp, r = 8.dp))
+            }
+        }
+        paint()
+        val hs = HorizontalScrollView(h)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.clipToPadding = false
+        hs.setPadding(16.dp, 0, 8.dp, 0)
+        hs.addView(tabs)
+        col.addView(hs, lp(MATCH, WRAP, b = 8.dp))
+    }
+    for (a in Apps.top(Prefs.drawerCols)) often.addView(cell(a), lp(0, drawerCell, 1f))
+    often.background = rounded(if (light) 0x14000000 else 0x1FFFFFFF, 20f)
+    col.addView(often, lp(MATCH, drawerCell, l = 8.dp, r = 8.dp, b = 6.dp))
     col.addView(body, lp(MATCH, 0, 1f))
-    layer.addView(col, fp(MATCH, MATCH))
-    pullDown(h, layer) { grid.firstVisiblePosition == 0 && (grid.getChildAt(0)?.top ?: 0) >= 0 }.let { grid.setOnTouchListener(it) }
-    col.translationY = h.root.height * .25f
-    col.animate().translationY(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
-    h.show(layer)
-    if (Prefs.drawerSearch && Prefs.drawerKeyboard) {
+    render()
+    fun keyboard() {
         q.requestFocus()
         q.postDelayed({ h.getSystemService(InputMethodManager::class.java).showSoftInput(q, 0) }, 200)
     }
+    if (Prefs.drawerBar == 2) {
+        // kisanduku cha chini: kikiguswa, sehemu ya kuandika huhamia juu ili kibodi isiifunike
+        val pill = searchPill(h, L("Tafuta app"))
+        if (light) pill.background = rounded(0x99303338.toInt(), 16f)
+        pill.setOnClickListener { pill.visibility = View.GONE; q.visibility = View.VISIBLE; keyboard() }
+        col.addView(pill, lp(MATCH, 46.dp, l = 16.dp, t = 6.dp, r = 16.dp, b = h.bottom + 10.dp))
+    }
+    q.addTextChangedListener(watch { render() })
+    q.setOnEditorActionListener { _, _, _ -> find(q.text.toString()).firstOrNull()?.let { go(it, null) }; true }
+    layer.addView(col, fp(MATCH, MATCH))
+    val slow = android.view.animation.DecelerateInterpolator(2f)
+    when (Prefs.drawerAnim) {
+        0 -> { col.translationY = h.root.height * .25f; col.animate().translationY(0f).setDuration(Prefs.ms(260)).setInterpolator(slow).start() }
+        1 -> { col.scaleX = .85f; col.scaleY = .85f; col.animate().scaleX(1f).scaleY(1f).setDuration(Prefs.ms(240)).setInterpolator(slow).start() }
+    }
+    h.show(layer)
+    if (Prefs.drawerBar == 1 && Prefs.drawerKeyboard) keyboard()
 }
 
 /** Kuvuta chini ukiwa juu kabisa ya orodha hufunga tabaka. */
@@ -222,7 +399,7 @@ private fun pullDown(h: HomeActivity, layer: View, atTop: () -> Boolean): View.O
                 if (e.actionMasked == MotionEvent.ACTION_DOWN || !armed) { armed = atTop(); y0 = e.rawY }
                 else if (e.rawY < y0) y0 = e.rawY
             }
-            MotionEvent.ACTION_UP -> { if (armed && atTop() && e.rawY - y0 > 90.dp) h.close(layer); armed = false }
+            MotionEvent.ACTION_UP -> { if (armed && atTop() && e.rawY - y0 > 90.dp) { h.close(layer); if (Prefs.drawerPull) openSearch(h) }; armed = false }
         }
         false
     }
@@ -314,7 +491,7 @@ fun openSearch(h: HomeActivity) {
         }
         out.addView(box, lp(MATCH, WRAP))
     }
-    fun web(s: String) = Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(s))))
+    fun web(s: String) = Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse(listOf("https://www.google.com/search?q=", "https://duckduckgo.com/?q=", "https://www.bing.com/search?q=")[Prefs.i("engine", 0).coerceIn(0, 2)] + Uri.encode(s))))
 
     fun fill(s: String) {
         out.removeAllViews()
@@ -339,13 +516,12 @@ fun openSearch(h: HomeActivity) {
             head(L("Watu"))
             rows(people.map { (n, num) -> Pair("$n  $num") { Apps.open(h, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", num, null))) } })
         }
-        head(L("Tafuta zaidi"))
-        rows(listOf(
-            Pair((if (Prefs.lang == 1) "Web: " else "Mtandaoni: ") + t) { web(t) },
-            Pair("Play Store: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(t)))) },
-            Pair("YouTube: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(t)))) },
-            Pair((if (Prefs.lang == 1) "Maps: " else "Ramani: ") + t) { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(t)))) }
-        ))
+        val more = ArrayList<Pair<String, () -> Unit>>()
+        if (Prefs.b("webOn", true)) more.add(Pair((if (Prefs.lang == 1) "Web: " else "Mtandaoni: ") + t) { web(t) })
+        if (Prefs.b("storeOn", true)) more.add(Pair("Play Store: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(t)))) })
+        if (Prefs.b("tubeOn", true)) more.add(Pair("YouTube: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(t)))) })
+        if (Prefs.b("mapsOn", true)) more.add(Pair((if (Prefs.lang == 1) "Maps: " else "Ramani: ") + t) { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(t)))) })
+        if (more.isNotEmpty()) { head(L("Tafuta zaidi")); rows(more) }
     }
     q.addTextChangedListener(watch { s -> fill(s) })
     q.setOnEditorActionListener { _, _, _ ->
@@ -480,6 +656,6 @@ fun widgetPicker(h: HomeActivity) {
     box.addView(lv, lp(MATCH, 0, 1f))
     layer.addView(box, fp(MATCH, h.root.height * 4 / 5, Gravity.BOTTOM))
     box.translationY = h.root.height * .4f
-    box.animate().translationY(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+    box.animate().translationY(0f).setDuration(Prefs.ms(260)).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
     h.show(layer)
 }

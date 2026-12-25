@@ -68,15 +68,20 @@ fun fp(w: Int, h: Int, g: Int = Gravity.TOP or Gravity.LEFT, l: Int = 0, t: Int 
 }
 
 val iconPx: Int get() = (60.dp * Prefs.iconPct / 100f).toInt()
-val dockPx: Int get() = (60.dp * Prefs.dockPct / 100f).toInt()
-val drawerPx: Int get() = (60.dp * Prefs.drawerPct / 100f).toInt()
+val dockPx: Int get() = if (Prefs.dockMatch) iconPx else (60.dp * Prefs.dockPct / 100f).toInt()
+val drawerPx: Int get() = if (Prefs.drawerMatch) iconPx else (60.dp * Prefs.drawerPct / 100f).toInt()
+val folderPx: Int get() = if (Prefs.folderMatch) iconPx else (60.dp * Prefs.folderPct / 100f).toInt()
+/** Nafasi ya jina chini ya ikoni kwa ukubwa wa maandishi uliochaguliwa. */
+fun labelH(sp: Int): Int = (sp * 1.25f * Resources.getSystem().displayMetrics.scaledDensity).toInt() + 5.dp
+val drawerCell: Int get() = drawerPx + (if (Prefs.drawerLabels) labelH(Prefs.drawerText) else 2.dp) + Prefs.drawerGap.dp
+val drawerBack: Int get() = ((Prefs.drawerDark * 255 / 100) shl 24) or when (Prefs.drawerColor) { 1 -> Prefs.accent and 0xFFFFFF; 2 -> 0xF4F5F8; else -> 0x101218 }
 /** Urefu wa dock yote: ikoni, jina kama lipo, na nafasi ya juu na chini. */
-val dockHeight: Int get() = if (!Prefs.dockOn) 0 else dockPx + (if (Prefs.dockLabels) 20.dp else 0) + 2 * Prefs.dockPad.dp
+val dockHeight: Int get() = if (!Prefs.dockOn) 0 else dockPx + (if (Prefs.dockLabels) labelH(Prefs.dockText) else 0) + 2 * Prefs.dockPad.dp
 fun dockBack() = glass(Prefs.dockRadius.toFloat(), Prefs.dockAlpha * 255 / 100)
 
 /** Ikoni moja (app au folda) pamoja na jina, namba ya arifa na kitufe cha kuondoa. */
 @SuppressLint("ViewConstructor")
-class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: Boolean, val px: Int = iconPx, private val dark: Boolean = false) : View(c) {
+class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: Boolean, val px: Int = iconPx, private val dark: Boolean = false, private val sp: Int = 12) : View(c) {
     var badge = 0
         set(v) { if (field != v) { field = v; invalidate() } }
     var editing = false
@@ -92,7 +97,7 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
     init {
         contentDescription = label
         tp.textAlign = Paint.Align.CENTER
-        tp.textSize = 12f * resources.displayMetrics.scaledDensity
+        tp.textSize = sp * resources.displayMetrics.scaledDensity
         tp.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         if (dark) tp.color = 0xFF1A1A1A.toInt()
         else {
@@ -104,7 +109,7 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
     val iconRect: RectF
         get() {
             // ikoni isizidi nafasi yake hata ukubwa ukiwa mkubwa na safu zikiwa nyingi
-            val lab = if (showLabel) 20.dp else 0
+            val lab = if (showLabel) labelH(sp) else 0
             val s = minOf(px, width - 6.dp, height - lab).coerceAtLeast(1)
             val x = (width - s) / 2f
             val y = ((height - s - lab) / 2f).coerceAtLeast(0f)
@@ -130,7 +135,7 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
                 val n = tp.breakText(s, true, max - tp.measureText("…"), null)
                 s = s.substring(0, n).trimEnd() + "…"
             }
-            canvas.drawText(s, width / 2f, r.bottom + 16f.dp, tp)
+            canvas.drawText(s, width / 2f, r.bottom + tp.textSize + 4f.dp, tp)
         }
         if (badge > 0 && !editing) drawBadge(canvas, r)
         if (editing && onMinus != null) drawMinus(canvas, r.left + 2f.dp, r.top + 2f.dp)
@@ -203,7 +208,7 @@ class Boxed(c: Context, val inner: View, val clip: Boolean) : FrameLayout(c) {
         (inner.parent as? ViewGroup)?.removeView(inner)
         if (clip) {
             inner.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, 22f.dp) }
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, Prefs.widgetRadius * density) }
             }
             inner.clipToOutline = true
         }
@@ -295,6 +300,15 @@ class Pager(c: Context) : ViewGroup(c) {
     var onDouble: () -> Unit = {}
     var onHold: () -> Unit = {}
     var onTap: () -> Unit = {}
+    var onDoubleSwipe: (Boolean) -> Unit = {}
+    /** Ishara za vidole viwili: "gTwoUp", "gTwoDown", "gPinchIn", "gPinchOut", "gTurnLeft", "gTurnRight" */
+    var onMulti: ((String) -> Unit)? = null
+    var loop = false
+    private var second = false
+    private var d0 = 0f
+    private var a0 = 0f
+    private var y0 = 0f
+    private var multi = ""
     private val scroller = OverScroller(c)
     private val slop = ViewConfiguration.get(c).scaledTouchSlop
     private val vt: VelocityTracker = VelocityTracker.obtain()
@@ -308,7 +322,7 @@ class Pager(c: Context) : ViewGroup(c) {
 
     private val taps = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        override fun onDoubleTap(e: MotionEvent): Boolean { onDouble(); return true }
+        override fun onDoubleTap(e: MotionEvent): Boolean { second = true; return true }
         override fun onSingleTapUp(e: MotionEvent): Boolean { onTap(); return true }
         override fun onLongPress(e: MotionEvent) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); onHold() }
     })
@@ -337,6 +351,12 @@ class Pager(c: Context) : ViewGroup(c) {
     }
 
     fun snap(n: Int) {
+        if (Prefs.noAnim) {
+            val c = n.coerceIn(0, (childCount - 1).coerceAtLeast(0)) != current
+            jump(n)
+            if (c) onPage(current)
+            return
+        }
         val to = n.coerceIn(0, (childCount - 1).coerceAtLeast(0))
         val dx = to * width - scrollX
         scroller.startScroll(scrollX, 0, dx, 0, (240 + 160 * abs(dx) / width.coerceAtLeast(1)).coerceAtMost(520))
@@ -396,7 +416,30 @@ class Pager(c: Context) : ViewGroup(c) {
         overList = listUnder(this, e.x, e.y)
     }
 
+    private fun span(e: MotionEvent) = kotlin.math.hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
+    private fun angle(e: MotionEvent) = Math.toDegrees(kotlin.math.atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
+
+    private fun fingers(e: MotionEvent) {
+        if (e.pointerCount < 2 || onMulti == null) return
+        val mid = (e.getY(0) + e.getY(1)) / 2
+        if (mode != 3) { mode = 3; d0 = span(e); a0 = angle(e); y0 = mid; multi = ""; return }
+        var turn = angle(e) - a0
+        if (turn > 180) turn -= 360f
+        if (turn < -180) turn += 360f
+        val k = span(e) / d0.coerceAtLeast(1f)
+        val dy = mid - y0
+        multi = when {
+            k < .72f -> "gPinchIn"
+            k > 1.4f -> "gPinchOut"
+            abs(turn) > 28 -> if (turn > 0) "gTurnRight" else "gTurnLeft"
+            dy < -60.dp -> "gTwoUp"
+            dy > 60.dp -> "gTwoDown"
+            else -> ""
+        }
+    }
+
     private fun detect(e: MotionEvent) {
+        if (e.pointerCount > 1) { fingers(e); if (mode == 3) return }
         if (mode != 0) return
         val dx = abs(e.x - sx)
         val dy = abs(e.y - sy)
@@ -414,7 +457,7 @@ class Pager(c: Context) : ViewGroup(c) {
                     mode = 1
                 }
             }
-            MotionEvent.ACTION_MOVE -> detect(e)
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> detect(e)
         }
         vt.addMovement(e)
         return mode != 0
@@ -422,12 +465,13 @@ class Pager(c: Context) : ViewGroup(c) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN && mode == 0) { own = true; begin(e) }
-        if (own) taps.onTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && mode == 0) { own = true; second = false; begin(e) }
+        if (own && mode != 3) taps.onTouchEvent(e)
         vt.addMovement(e)
         when (e.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> fingers(e)
             MotionEvent.ACTION_MOVE -> {
-                detect(e)
+                if (mode == 3) fingers(e) else detect(e)
                 if (mode == 1) {
                     var dx = lastX - e.x
                     val max = (childCount - 1) * width
@@ -441,17 +485,26 @@ class Pager(c: Context) : ViewGroup(c) {
                 vt.computeCurrentVelocity(1000)
                 val m = mode
                 mode = 0
+                val again = second
+                second = false
+                if (m == 3) {
+                    if (abs(scrollX - current * width) > 1) snap(current)
+                    if (multi != "") onMulti?.invoke(multi)
+                    return true
+                }
+                if (again && m == 0) { onDouble(); return true }
                 if (m == 1) {
                     val v = vt.xVelocity
                     val moved = e.x - sx
                     val far = abs(moved) > width * .22f
                     // kasi au umbali wa kidole huamua; simu ikichelewa kuchora, ukurasa bado hubadilika
-                    snap(when {
+                    val to = when {
                         v < -250.dp && moved < 0 || far && moved < 0 && v < 250.dp -> from + 1
                         v > 250.dp && moved > 0 || far && moved > 0 && v > -250.dp -> from - 1
                         else -> from
-                    })
-                } else if (m == 2 && abs(e.y - sy) > 40.dp) onSwipe(e.y < sy)
+                    }
+                    snap(if (!loop || childCount < 2) to else if (to >= childCount) 0 else if (to < 0) childCount - 1 else to)
+                } else if (m == 2 && abs(e.y - sy) > 40.dp) { if (again) onDoubleSwipe(e.y < sy) else onSwipe(e.y < sy) }
             }
             MotionEvent.ACTION_CANCEL -> { if (mode == 1) snap((scrollX / width.toFloat()).roundToInt()); mode = 0 }
         }
@@ -463,10 +516,24 @@ class Pager(c: Context) : ViewGroup(c) {
 class Dots(c: Context) : View(c) {
     var count = 1
     var pos = 0f
-    var searchFirst = false
+    private val style get() = Prefs.dots
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     fun set(n: Int, at: Float) { count = n; pos = at; invalidate() }
     override fun onDraw(canvas: Canvas) {
+        if (style == 2) return
+        if (style == 1) {
+            val c = if (Prefs.darkText) 0x000000 else 0xFFFFFF
+            val w = 96f.dp
+            val x = width / 2f - w / 2
+            val y = height / 2f
+            p.color = (0x55 shl 24) or c
+            canvas.drawRoundRect(x, y - 1.5f.dp, x + w, y + 1.5f.dp, 2f.dp, 2f.dp, p)
+            val s = w / count.coerceAtLeast(1)
+            val at = x + s * pos.coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat())
+            p.color = (0xFF shl 24) or c
+            canvas.drawRoundRect(at, y - 1.5f.dp, at + s, y + 1.5f.dp, 2f.dp, 2f.dp, p)
+            return
+        }
         val gap = 15f.dp
         val x0 = width / 2f - (count - 1) * gap / 2
         val rgb = if (Prefs.darkText) 0x000000 else 0xFFFFFF
@@ -631,7 +698,7 @@ fun jiggle(v: View, on: Boolean) {
     (v.getTag(R.id.jiggle) as? ObjectAnimator)?.cancel()
     v.setTag(R.id.jiggle, null)
     v.rotation = 0f
-    if (!on) return
+    if (!on || Prefs.noAnim) return
     val big = (v.tag as? Item)?.small == false
     val r = if (big) .5f else 1.6f
     val a = ObjectAnimator.ofFloat(v, View.ROTATION, -r, r)
@@ -685,5 +752,28 @@ object Looks {
             c.drawPath(path, p)
         }
         return out
+    }
+}
+
+/** Kivuli cha juu na chini, na mistari myeusi nyuma ya bar za simu kama mtumiaji amezima uwazi wake. */
+class Shade(c: Context) : View(c) {
+    var top0 = 0
+    var bottom0 = 0
+    private val p = Paint()
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (Prefs.homeShadow) {
+            val a = 110f.dp
+            p.color = Color.WHITE
+            p.shader = LinearGradient(0f, 0f, 0f, a, 0x8C000000.toInt(), 0, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w, a, p)
+            p.shader = LinearGradient(0f, h - 1.6f * a, 0f, h, 0, 0x8C000000.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, h - 1.6f * a, w, h, p)
+            p.shader = null
+        }
+        p.color = 0xFF000000.toInt()
+        if (!Prefs.statusClear) canvas.drawRect(0f, 0f, w, top0.toFloat(), p)
+        if (!Prefs.navClear) canvas.drawRect(0f, h - bottom0, w, h, p)
     }
 }

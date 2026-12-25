@@ -67,6 +67,8 @@ class HomeActivity : Activity() {
     lateinit var root: Root
     private lateinit var content: FrameLayout
     private lateinit var pager: Pager
+    private lateinit var shade: Shade
+    private var bar: View? = null
     private lateinit var dots: Dots
     private lateinit var dockBox: FrameLayout
     private lateinit var editBar: LinearLayout
@@ -104,6 +106,8 @@ class HomeActivity : Activity() {
         dots = Dots(this)
         dockBox = FrameLayout(this)
         editBar = row(this)
+        shade = Shade(this)
+        content.addView(shade, fp(MATCH, MATCH))
         content.addView(pager, fp(MATCH, MATCH))
         content.addView(dots, fp(MATCH, 20.dp, Gravity.BOTTOM))
         content.addView(dockBox, fp(MATCH, 90.dp, Gravity.BOTTOM))
@@ -124,8 +128,10 @@ class HomeActivity : Activity() {
         buildEditBar()
         pager.onScroll = { p -> scrolled(p) }
         pager.onPage = { hideKeyboard() }
-        pager.onSwipe = { up -> if (!editing) act(Prefs.i(if (up) "gUp" else "gDown", if (up) 1 else 2)) }
-        pager.onDouble = { if (!editing) act(Prefs.i("gDouble", 4)) }
+        pager.onSwipe = { up -> if (!editing) gesture(if (up) "gUp" else "gDown", if (up) 1 else 2) }
+        pager.onDoubleSwipe = { up -> if (!editing) gesture(if (up) "gTapUp" else "gTapDown", 0) }
+        pager.onMulti = { k -> if (!editing) gesture(k, 0) }
+        pager.onDouble = { if (!editing) gesture("gDouble", 4) }
         pager.onHold = { if (Prefs.locked) homeMenu() else edit(true) }
         pager.onTap = { if (editing) edit(false) }
 
@@ -141,10 +147,19 @@ class HomeActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun edge() {
+        val dark = if (Prefs.darkIcons == 0) Prefs.darkText else Prefs.darkIcons == 2
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-            (if (Prefs.darkText) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+            (if (dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
+            (if (Prefs.statusBar) 0 else View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        requestedOrientation = if (Prefs.rotate) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        closeAll()
+        ui.post { rebuild(true) }
     }
 
     private val tick = object : BroadcastReceiver() {
@@ -203,9 +218,11 @@ class HomeActivity : Activity() {
         super.onNewIntent(i)
         if (i?.action != Intent.ACTION_MAIN) return
         val busy = layers.isNotEmpty() || editing
+        val main = pager.current == homeStart
         closeAll()
         edit(false)
-        if (!busy && resumed) pager.snap(homeStart) else if (!resumed) pager.jump(homeStart)
+        if (!busy && resumed && main) gesture("gHome", 0)
+        else if (!busy && resumed) pager.snap(homeStart) else if (!resumed) pager.jump(homeStart)
     }
 
     @Deprecated("Deprecated in Java")
@@ -242,7 +259,7 @@ class HomeActivity : Activity() {
         if (first) {
             pager.jump(homeStart)
             content.alpha = 0f
-            content.animate().alpha(1f).setDuration(250).start()
+            content.animate().alpha(1f).setDuration(Prefs.ms(250)).start()
             if (!isDefault() && !Prefs.b("asked", false)) { Prefs.put("asked", true); seen = Prefs.version; welcome() }
         }
     }
@@ -267,17 +284,31 @@ class HomeActivity : Activity() {
             it.setMargins(14.dp, top + 4.dp, 14.dp, 0)
             editBar.layoutParams = it
         }
+        shade.top0 = top
+        shade.bottom0 = bottom
+        shade.invalidate()
+        pager.loop = Prefs.loop
+        steps = 0
+        bar?.let { content.removeView(it) }
+        bar = null
+        if (Prefs.homeSearch != 0) {
+            val s = searchPill(this, L("Tafuta"))
+            val up = Prefs.homeSearch == 1
+            content.addView(s, fp(MATCH, 46.dp, if (up) Gravity.TOP else Gravity.BOTTOM, 18.dp, if (up) top + 8.dp else 0, 18.dp, if (up) 0 else dockBottom + dockH + 26.dp))
+            if (editing) s.visibility = View.GONE
+            bar = s
+        }
         if (full) {
             todayPage = if (Prefs.today) buildToday(this) else null
         }
         pager.removeAllViews()
         todayPage?.let { pager.addView(it) }
-        for (p in Layout.pages) pager.addView(makePage(p, dockBottom + dockH + 26.dp))
+        for (p in Layout.pages) pager.addView(makePage(p, dockBottom + dockH + 26.dp + (if (Prefs.homeSearch == 2) 54.dp else 0)))
 
         dockBox.removeAllViews()
         val d = CellPage(this, Prefs.dockMax, 1, true)
         d.padX = 6.dp
-        for (it in Layout.dock) d.addView(makeCell(it, Prefs.dockLabels, dockPx))
+        for (it in Layout.dock) d.addView(makeCell(it, Prefs.dockLabels, dockPx, Prefs.dockText))
         dockBox.addView(d, fp(MATCH, MATCH))
         dock = d
 
@@ -289,23 +320,23 @@ class HomeActivity : Activity() {
     }
 
     /** Wakati wa kuhariri, kurasa hushuka kidogo kuacha nafasi ya vitufe vya juu. */
-    private val padTop get() = top + (if (editing) 50 else 12).dp
+    private val padTop get() = top + maxOf(Prefs.homePadY.dp, if (editing) 50.dp else if (Prefs.homeSearch == 1) 62.dp else 0)
 
     private fun makePage(p: MutableList<Item>, padB: Int): CellPage {
         val v = CellPage(this, Prefs.cols, Prefs.rows)
-        v.padX = 10.dp
+        v.padX = Prefs.homePadX.dp
         v.padTop = padTop
         v.padBottom = padB
-        for (it in p) v.addView(makeCell(it, Prefs.labels))
+        for (it in p) v.addView(makeCell(it, Prefs.labels, iconPx, Prefs.homeText))
         return v
     }
 
-    private fun makeCell(it: Item, label: Boolean, size: Int = iconPx): View {
+    private fun makeCell(it: Item, label: Boolean, size: Int, sp: Int): View {
         val v: View = when (it.type) {
             Item.APP, Item.FOLDER -> {
                 val a = Apps[it.key]
                 val name = if (it.type == Item.FOLDER) L(it.title) else a?.label ?: ""
-                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, size, Prefs.darkText)
+                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, size, Prefs.darkText, sp)
                 c.onMinus = { removeItem(it) }
                 c.setOnClickListener { _ ->
                     if (it.type == Item.FOLDER) openFolder(it)
@@ -344,7 +375,7 @@ class HomeActivity : Activity() {
             h.setPadding(0, 0, 0, 0)
             h
         }
-        val w = (resources.displayMetrics.widthPixels - 20.dp) / Prefs.cols * it.w - 14.dp
+        val w = (resources.displayMetrics.widthPixels - 2 * Prefs.homePadX.dp) / Prefs.cols * it.w - 14.dp
         val h = (resources.displayMetrics.heightPixels - top - bottom - dockHeight - 60.dp) / Prefs.rows * it.h - 14.dp
         val dw = (w / density).toInt()
         val dh = (h / density).toInt()
@@ -364,6 +395,8 @@ class HomeActivity : Activity() {
         if (todayPage != null) a = minOf(a, p.coerceIn(0f, 1f))
         dockBox.alpha = a
         dots.alpha = a
+        bar?.alpha = a
+        if (!editing) bar?.visibility = if (a < .02f) View.INVISIBLE else View.VISIBLE
         dockBox.translationY = (1 - a) * 60.dp
         dockBox.visibility = if (a < .02f || !Prefs.dockOn) View.INVISIBLE else View.VISIBLE
         if (Prefs.parallax && pager.childCount > 1) try {
@@ -410,6 +443,7 @@ class HomeActivity : Activity() {
         if (editing == on) return
         editing = on
         editBar.visibility = if (on) View.VISIBLE else View.GONE
+        bar?.visibility = if (on) View.GONE else View.VISIBLE
         if (!on) {
             if (Layout.prune()) rebuild()
             Layout.save()
@@ -425,11 +459,48 @@ class HomeActivity : Activity() {
     }
 
     fun removeItem(it: Item) {
-        if (it.type == Item.WIDGET) { host.deleteAppWidgetId(it.widgetId); widgetViews.remove(it.widgetId) }
+        closeUndo()
+        Layout.save()
+        val before = Prefs.s("layout", "")
         Layout.remove(it)
         Layout.save()
         rebuild()
-        if (it.small) toast(L("Imetolewa Home. App bado ipo kwenye orodha ya app zote."))
+        val wid = if (it.type == Item.WIDGET) it.widgetId else 0
+        val gone = { if (wid != 0) { host.deleteAppWidgetId(wid); widgetViews.remove(wid) } }
+        if (!Prefs.undo) { gone(); if (it.small) toast(L("Imetolewa Home. App bado ipo kwenye orodha ya app zote.")); return }
+        val r = row(this)
+        r.background = rounded(0xF21C1E24.toInt(), 16f)
+        r.setPadding(18.dp, 0, 8.dp, 0)
+        r.elevation = 8f.dp
+        r.addView(text(this, L("Imeondolewa Home"), 15f), lp(0, WRAP, 1f))
+        val b = text(this, L("Rudisha"), 15f, 0xFF9DBBFF.toInt(), true)
+        b.gravity = Gravity.CENTER
+        b.setPadding(16.dp, 0, 16.dp, 0)
+        b.setOnClickListener {
+            undoGone = null
+            closeUndo()
+            val v = Prefs.version
+            Prefs.put("layout", before)
+            Prefs.version = v
+            Layout.load()
+            rebuild()
+        }
+        r.addView(b, lp(WRAP, MATCH))
+        undoGone = gone
+        undoBar = r
+        root.addView(r, fp(MATCH, 50.dp, Gravity.BOTTOM, 16.dp, 0, 16.dp, bottom + dockHeight + 36.dp))
+        ui.postDelayed(undoJob, 5000)
+    }
+
+    private var undoBar: View? = null
+    private var undoGone: (() -> Unit)? = null
+    private val undoJob = Runnable { closeUndo() }
+    private fun closeUndo() {
+        ui.removeCallbacks(undoJob)
+        undoBar?.let { root.removeView(it) }
+        undoBar = null
+        undoGone?.invoke()
+        undoGone = null
     }
 
     // ---------- kubonyeza kwa muda na kuburuta ----------
@@ -487,12 +558,13 @@ class HomeActivity : Activity() {
         root.addView(g, fp(bmp.width, bmp.height))
         g.translationX = (pos[0] - rp[0]).toFloat()
         g.translationY = (pos[1] - rp[1]).toFloat()
-        g.animate().scaleX(1.1f).scaleY(1.1f).alpha(.92f).setDuration(120).start()
+        g.animate().scaleX(1.1f).scaleY(1.1f).alpha(.92f).setDuration(Prefs.ms(120)).start()
         ghost = g
         px -= g.translationX
         py -= g.translationY
         jiggle(v, false)
         v.visibility = View.INVISIBLE
+        if (Prefs.dropTargets) showTargets()
         // app iliyotoka kwenye orodha au folda: rudi kwenye ukurasa wa Home
         if (pager.current < homeStart) pager.snap(homeStart)
         if (pager.current >= homeStart + Layout.pages.size) pager.snap(homeStart + Layout.pages.size - 1)
@@ -555,7 +627,49 @@ class HomeActivity : Activity() {
         return null
     }
 
+    private var targets: LinearLayout? = null
+
+    private fun showTargets() {
+        val it = dragItem ?: return
+        val r = row(this)
+        val names = if (it.type == Item.APP) listOf(L("Ondoa"), L("Taarifa"), L("Futa app")) else listOf(L("Ondoa"))
+        for ((n, s) in names.withIndex()) {
+            val t = text(this, s, 14f, bold = true)
+            t.gravity = Gravity.CENTER
+            t.background = rounded(if (n == 1) 0xE62A50A8.toInt() else 0xE6D7232A.toInt(), 20f)
+            r.addView(t, lp(0, 44.dp, 1f, l = if (n > 0) 8.dp else 0))
+        }
+        editBar.visibility = View.INVISIBLE
+        root.addView(r, fp(MATCH, 44.dp, Gravity.TOP, 14.dp, top + 2.dp, 14.dp, 0))
+        targets = r
+    }
+
+    /** Hurudisha true kama ikoni imeachiwa kwenye eneo la juu. */
+    private fun dropTarget(it: Item, folder: Item?, x: Float, y: Float): Boolean {
+        val r = targets ?: return false
+        if (y > top + 50.dp) return false
+        val n = (x / root.width * r.childCount).toInt().coerceIn(0, r.childCount - 1)
+        endDrag()
+        val a = Apps[it.key]
+        when (n) {
+            0 -> if (folder != null) { folder.apps.remove(it.key); Layout.shrink(folder); Layout.save(); rebuild() }
+                else if (Layout.ownerOf(it) != null) removeItem(it) else rebuild()
+            1 -> { rebuild(); if (a != null) info(a) }
+            2 -> { rebuild(); if (a != null) { if (a.system) toast(L("App ya simu haiwezi kufutwa")) else uninstall(a) } }
+        }
+        return true
+    }
+
+    private fun info(a: AppInfo) {
+        try { getSystemService(LauncherApps::class.java).startAppDetailsActivity(a.comp, a.user, null, null) } catch (_: Exception) {}
+    }
+
+    private fun uninstall(a: AppInfo) =
+        Apps.open(this, Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg)).putExtra(Intent.EXTRA_USER, a.user))
+
     private fun endDrag() {
+        targets?.let { root.removeView(it); editBar.visibility = if (editing) View.VISIBLE else View.GONE }
+        targets = null
         ui.removeCallbacks(edgeJob)
         edgeDir = 0
         hoverView?.hover(false)
@@ -577,6 +691,7 @@ class HomeActivity : Activity() {
         val it = dragItem
         val folder = dragFolder
         if (it == null) { cancelDrag(); return }
+        if (dropTarget(it, folder, x, y)) return
         val target = if (it.type == Item.APP) mergeTarget(x, y)?.tag as? Item else null
         val src = if (folder == null) Layout.ownerOf(it) else null
         var ok = false
@@ -672,7 +787,7 @@ class HomeActivity : Activity() {
         val rows = ArrayList<MenuRow>()
         val a = if (it.type == Item.APP) Apps[it.key] else null
         val onHome = Layout.ownerOf(it) != null
-        if (a != null) {
+        if (a != null && Prefs.menuShortcuts) {
             for (s in shortcuts(a)) {
                 val la = getSystemService(LauncherApps::class.java)
                 val ic = try { la.getShortcutIconDrawable(s, resources.displayMetrics.densityDpi) } catch (_: Exception) { null }
@@ -768,7 +883,7 @@ class HomeActivity : Activity() {
         val copy = ImageView(this)
         copy.setImageBitmap(snapshot(v))
         layer.addView(copy, fp(v.width, v.height, l = vx, t = vy))
-        copy.animate().scaleX(1.06f).scaleY(1.06f).setDuration(160).start()
+        copy.animate().scaleX(1.06f).scaleY(1.06f).setDuration(Prefs.ms(160)).start()
 
         val box = column(this)
         rows.forEachIndexed { n, r ->
@@ -799,7 +914,7 @@ class HomeActivity : Activity() {
         sc.pivotX = (vx + v.width / 2 - x).toFloat()
         sc.pivotY = if (down) 0f else mh.toFloat()
         sc.scaleX = .3f; sc.scaleY = .3f; sc.alpha = 0f
-        sc.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        sc.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Prefs.ms(220)).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         show(layer)
     }
 
@@ -834,14 +949,14 @@ class HomeActivity : Activity() {
         layers.add(v)
         v.alpha = 0f
         root.addView(v, fp(MATCH, MATCH))
-        v.animate().alpha(1f).setDuration(180).start()
+        v.animate().alpha(1f).setDuration(Prefs.ms(180)).start()
         blur(true)
     }
 
     fun close(v: View) {
         if (!layers.remove(v)) return
         hideKeyboard()
-        v.animate().alpha(0f).setDuration(150).withEndAction { root.removeView(v) }.start()
+        v.animate().alpha(0f).setDuration(Prefs.ms(150)).withEndAction { root.removeView(v) }.start()
         if (layers.isEmpty()) blur(false)
     }
 
@@ -862,6 +977,11 @@ class HomeActivity : Activity() {
 
     fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
 
+    fun gesture(key: String, def: Int) {
+        val n = Prefs.i(key, def)
+        if (n == 7) Apps[Prefs.s(key + "App", "")]?.let { Apps.launch(this, it, null) } else act(n)
+    }
+
     /** Vitendo vya ishara. Namba hizi ndizo zinazohifadhiwa kwenye mipangilio. */
     fun act(n: Int) {
         when (n) {
@@ -871,7 +991,17 @@ class HomeActivity : Activity() {
             4 -> lock()
             5 -> openSettings()
             6 -> pager.snap(0)
+            8 -> torch(this, null)
+            9 -> if (!LockService.quick(this)) toast(L("Simu haijaruhusu kufungua hii"))
+            10 -> if (!LockService.recents()) needAccess()
         }
+    }
+
+    private fun needAccess() {
+        AlertDialog.Builder(this).setTitle("Mac Home Lock")
+            .setMessage(L("Kitendo hiki kinahitaji kuwasha \"Mac Home Lock\" kwenye Accessibility. Haisomi chochote kwenye skrini yako."))
+            .setPositiveButton(L("Fungua")) { _, _ -> Apps.open(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNegativeButton(L("Sio sasa"), null).show()
     }
 
     fun lock() {
@@ -910,37 +1040,62 @@ class HomeActivity : Activity() {
         t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         t.gravity = Gravity.CENTER
 
-        val per = 3
-        val cw = (root.width - 72.dp) / per
-        val ch = iconPx + 40.dp
-        val grid = column(this)
+        val full = Prefs.folderFull == 1
+        val per = Prefs.folderCols
+        val lab = if (Prefs.folderLabels) labelH(Prefs.folderText) else 2.dp
+        val ch = folderPx + lab + 20.dp
         val apps = keys.mapNotNull { Apps[it] }
-        for (r in apps.chunked(per)) {
-            val l = row(this)
-            for (a in r) {
-                val c = CellView(this, a.icon, a.label, true)
-                c.badge = Badges.of(a.pkg)
-                c.setOnClickListener { Apps.launch(this, a, c); close(layer) }
-                c.setOnLongClickListener { press(c, Item(Item.APP, a.key), folder); true }
-                l.addView(c, lp(cw, ch))
-            }
-            grid.addView(l, lp(MATCH, ch))
+        fun cell(a: AppInfo): CellView {
+            val c = CellView(this, a.icon, a.label, Prefs.folderLabels, folderPx, false, Prefs.folderText)
+            c.badge = Badges.of(a.pkg)
+            c.setOnClickListener { Apps.launch(this, a, c); close(layer) }
+            c.setOnLongClickListener { press(c, Item(Item.APP, a.key), folder); true }
+            return c
         }
-        val sc = ScrollView(this)
-        sc.isVerticalScrollBarEnabled = false
-        sc.setPadding(12.dp, 14.dp, 12.dp, 14.dp)
-        sc.clipToPadding = false
-        sc.addView(grid)
-        sc.background = glass(38f, 0x4D)
-        sc.clipToOutline = true
         val rows = ceil(apps.size / per.toFloat()).toInt().coerceAtLeast(1)
-        val h = minOf(maxOf(rows, 2) * ch + 28.dp, root.height - top - bottom - 200.dp)
+        val room = root.height - top - bottom - 200.dp
+        val panel = FrameLayout(this)
+        panel.background = glass(if (full) 0f else Prefs.folderRadius.toFloat(), Prefs.folderAlpha * 255 / 100)
+        panel.clipToOutline = true
+        panel.isClickable = true
+        var h = minOf(maxOf(rows, 2) * ch + 28.dp, room)
+        if (Prefs.folderScroll == 1) {
+            // kurasa za kutelezesha pembeni
+            val fit = (((if (full) room else minOf(room, 3 * ch + 48.dp)) - 48.dp) / ch).coerceAtLeast(1)
+            val each = minOf(rows, fit)
+            val pg = Pager(this)
+            for (part in apps.chunked(per * each)) {
+                val v = CellPage(this, per, each)
+                v.padX = 12.dp
+                part.forEachIndexed { n, a -> val c = cell(a); c.tag = Item(Item.APP, a.key, x = n % per, y = n / per); v.addView(c) }
+                pg.addView(v)
+            }
+            val ds = Dots(this)
+            pg.onScroll = { p -> ds.set(pg.childCount, p) }
+            panel.addView(pg, fp(MATCH, each * ch, t = 14.dp))
+            if (pg.childCount > 1) panel.addView(ds, fp(MATCH, 20.dp, Gravity.BOTTOM, b = 6.dp))
+            h = each * ch + (if (pg.childCount > 1) 42.dp else 28.dp)
+        } else {
+            val grid = column(this)
+            for (r in apps.chunked(per)) {
+                val l = row(this)
+                for (n in 0 until per) l.addView(r.getOrNull(n)?.let { cell(it) } ?: View(this), lp(0, ch, 1f))
+                grid.addView(l, lp(MATCH, ch))
+            }
+            val sc = ScrollView(this)
+            sc.isVerticalScrollBarEnabled = false
+            sc.setPadding(12.dp, 14.dp, 12.dp, 14.dp)
+            sc.clipToPadding = false
+            sc.addView(grid)
+            panel.addView(sc, fp(MATCH, MATCH))
+        }
         val col = column(this)
-        col.addView(t, lp(MATCH, 60.dp))
-        col.addView(sc, lp(MATCH, h, t = 10.dp))
-        layer.addView(col, fp(MATCH, WRAP, Gravity.CENTER, 24.dp, 0, 24.dp, 40.dp))
+        if (Prefs.folderName || folder == null) col.addView(t, lp(MATCH, 60.dp))
+        col.addView(panel, if (full) lp(MATCH, 0, 1f, t = 10.dp) else lp(MATCH, h, t = 10.dp))
+        if (full) layer.addView(col, fp(MATCH, MATCH, t = top + 20.dp))
+        else layer.addView(col, fp(MATCH, WRAP, Gravity.CENTER, 24.dp, 0, 24.dp, 40.dp))
         col.scaleX = .7f; col.scaleY = .7f
-        col.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+        col.animate().scaleX(1f).scaleY(1f).setDuration(Prefs.ms(240)).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         show(layer)
     }
 
@@ -978,7 +1133,7 @@ class HomeActivity : Activity() {
 
     private fun place(id: Int) {
         val info = awm.getAppWidgetInfo(id) ?: return
-        val cellW = (resources.displayMetrics.widthPixels - 20.dp) / Prefs.cols
+        val cellW = (resources.displayMetrics.widthPixels - 2 * Prefs.homePadX.dp) / Prefs.cols
         val cellH = (resources.displayMetrics.heightPixels - top - bottom - dockHeight - 60.dp) / Prefs.rows
         val it = Item(Item.WIDGET, info.provider.flattenToString(), widgetId = id)
         it.w = ceil((info.minWidth + 14.dp) / cellW.toFloat()).toInt().coerceIn(1, Prefs.cols)
