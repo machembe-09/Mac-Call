@@ -48,6 +48,7 @@ object Prefs {
     val dockPct get() = i("dockPct", 100)
     val dockLabels get() = b("dockLabels", false)
     val dockAlpha get() = i("dockAlpha", 22)
+    val dockColor get() = i("dockColor", -1)
     val dockRadius get() = i("dockRadius", 34)
     val dockPad get() = i("dockPad", 15)
     val dockSide get() = i("dockSide", 12)
@@ -56,7 +57,7 @@ object Prefs {
     val drawerDark get() = i("drawerDark", if (blur && android.os.Build.VERSION.SDK_INT >= 31) 60 else 92)
     val drawerSort get() = i("drawerSort", 0)
     val drawerSearch get() = b("drawerSearch", true)
-    val drawerLetters get() = b("drawerLetters", true)
+    val drawerLetters get() = b("drawerLetters", false)
     val drawerKeyboard get() = b("drawerKeyboard", false)
     // Home
     val homeText get() = i("homeText", 12)

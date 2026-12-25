@@ -77,7 +77,7 @@ val drawerCell: Int get() = drawerPx + (if (Prefs.drawerLabels) labelH(Prefs.dra
 val drawerBack: Int get() = ((Prefs.drawerDark * 255 / 100) shl 24) or when (Prefs.drawerColor) { 1 -> Prefs.accent and 0xFFFFFF; 2 -> 0xF4F5F8; else -> 0x101218 }
 /** Urefu wa dock yote: ikoni, jina kama lipo, na nafasi ya juu na chini. */
 val dockHeight: Int get() = if (!Prefs.dockOn) 0 else dockPx + (if (Prefs.dockLabels) labelH(Prefs.dockText) else 0) + 2 * Prefs.dockPad.dp
-fun dockBack() = glass(Prefs.dockRadius.toFloat(), Prefs.dockAlpha * 255 / 100)
+fun dockBack() = rounded(((Prefs.dockAlpha * 255 / 100) shl 24) or (Prefs.dockColor and 0xFFFFFF), Prefs.dockRadius.toFloat(), 0x30FFFFFF)
 
 /** Ikoni moja (app au folda) pamoja na jina, namba ya arifa na kitufe cha kuondoa. */
 @SuppressLint("ViewConstructor")

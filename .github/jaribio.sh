@@ -25,13 +25,17 @@ F=/data/data/$P/shared_prefs/mac_home.xml
 setp() { adb shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity >/dev/null; adb shell input keyevent HOME; sleep 1; adb shell am force-stop $P; sleep 1; adb exec-out cat $F > p.xml; python3 .github/prefs.py p.xml "$@"; adb push p.xml /data/local/tmp/p.xml >/dev/null; adb shell "cat /data/local/tmp/p.xml > $F"; adb shell cmd package set-home-activity $P/.HomeActivity >/dev/null; }
 home_() { adb shell input keyevent HOME; sleep "${1:-5}"; }
 page() { adb shell am start -S -n $P/.SettingsActivity --es page "$1" >/dev/null; shot "$1" 3; for i in $(seq 1 ${2:-0}); do adb shell input swipe $(at 50 85) $(at 50 40) 300; shot "$1-$i" 1; done; }
-sleep 3; page folders
-setp drawerStyle=2 drawerColor=1 drawerDark=80 drawerBar=2 drawerFolders=true drawerRows=4 cols=5
-home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; sleep 3
-adb shell input tap $(at 15 13); shot folda-ndani 2; adb shell input keyevent BACK; shot orodha-tena 2
-setp rotate=true; home_ 5; adb shell wm user-rotation lock 1; shot landscape 5
-adb shell wm user-rotation lock 0; shot rudi-wima 4
-setp statusBar=false homeShadow=true; home_; shot bila-bar 1
-adb shell input swipe $(at 20 50) $(at 85 50) 300; shot leo 2
+sleep 3
+adb shell am start -S -n $P/.SettingsActivity --es page dock >/dev/null; sleep 3
+adb shell input swipe $(at 50 85) $(at 50 45) 500; sleep 1; shot rangi 1
+tapon Nyekundu; shot nyekundu 2
+home_; shot home-nyekundu 1
+adb shell input swipe $(at 50 65) $(at 50 25) 200; shot orodha 3; adb shell input keyevent BACK; sleep 1
+adb shell am start -S -n $P/.SettingsActivity --es page dock >/dev/null; sleep 3
+adb shell input swipe $(at 50 85) $(at 50 45) 500; sleep 1
+tapon "Rangi nyingine"; sleep 1; set -- $(B "Rangi"); echo "@@CRASH hue $*"
+adb shell input tap $(at 50 53); shot chagua 1
+tapon Hifadhi || true; tapon HIFADHI; shot rangi-yangu 2
+home_; shot home-rangi 1
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

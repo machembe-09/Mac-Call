@@ -4,6 +4,18 @@ package tz.mac.home
 fun L(s: String): String = if (Prefs.lang == 1) EN[s] ?: s else s
 
 private val EN = mapOf(
+    "Bluu" to "Blue",
+    "Nyekundu" to "Red",
+    "Kijani" to "Green",
+    "Kijani kizito" to "Dark green",
+    "Chungwa" to "Orange",
+    "Waridi" to "Pink",
+    "Zambarau" to "Purple",
+    "Kijivu" to "Gray",
+    "Kahawia" to "Brown",
+    "Rangi nyingine" to "Other color",
+    "Ukolezi" to "Richness",
+    "Mwangaza" to "Brightness",
     "Panga kila sehemu" to "Set up each part",
     "Ukubwa wa ikoni, gridi, majina, kurasa" to "Icon size, grid, names, pages",
     "Ukubwa wa ikoni, idadi, nyuma, urefu, kona" to "Icon size, count, background, height, corners",

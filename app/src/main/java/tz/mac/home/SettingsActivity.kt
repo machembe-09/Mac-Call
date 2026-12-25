@@ -339,11 +339,82 @@ class SettingsActivity : Activity() {
         slider(L("Ukubwa wa maandishi"), "dockText", Prefs.dockText, 8, 18, "", again)
         section(L("Umbo na nyuma"))
         toggle(L("Kioo cha nyuma"), "dockGlass", true, after = again)
-        slider(L("Uzito wa kioo"), "dockAlpha", Prefs.dockAlpha, 0, 90, "%", again)
+        dockColors()
+        slider(L("Uzito wa rangi"), "dockAlpha", Prefs.dockAlpha, 0, 100, "%", again)
         slider(L("Nafasi ya juu na chini"), "dockPad", Prefs.dockPad, 2, 30, "", again)
         slider(L("Nafasi ya pembeni"), "dockSide", Prefs.dockSide, 0, 48, "", again)
         slider(L("Mviringo wa kona"), "dockRadius", Prefs.dockRadius, 0, 50, "", again)
-        reset("dockOn", "dockMatch", "dockPct", "dockMax", "dockLabels", "dockText", "dockGlass", "dockAlpha", "dockPad", "dockSide", "dockRadius")
+        reset("dockOn", "dockMatch", "dockPct", "dockMax", "dockLabels", "dockText", "dockGlass", "dockColor", "dockAlpha", "dockPad", "dockSide", "dockRadius")
+    }
+
+    private fun setDockColor(c: Int) {
+        Prefs.put("dockColor", c)
+        Prefs.put("dockGlass", true)
+        // rangi haionekani vizuri ikiwa nyepesi sana, kwa hiyo iongezewe uzito mara ya kwanza
+        if (c != Color.WHITE && Prefs.dockAlpha < 50) Prefs.put("dockAlpha", 85)
+        draw()
+    }
+
+    /** Vibonye vya rangi za nyuma ya dock, na cha mwisho kwa rangi yoyote. */
+    private fun dockColors() {
+        val g = group!!
+        val d = View(this)
+        d.setBackgroundColor(if (dark) 0x22FFFFFF else 0x16000000)
+        g.addView(d, lp(MATCH, 1, l = 16.dp))
+        val box = column(this)
+        box.setPadding(12.dp, 11.dp, 12.dp, 9.dp)
+        box.addView(text(this, L("Rangi ya nyuma"), 16.5f, ink), lp(MATCH, WRAP, l = 4.dp, b = 6.dp))
+        val list = listOf("#FFFFFF", "#000000", "#2A50A8", "#D7232A", "#0B7E99", "#2F7A4B", "#0E3B1E",
+            "#C08A2A", "#E8703A", "#C2306B", "#6A3FB5", "#5B6B7F", "#3A2A20").map { Color.parseColor(it) }
+        val names = listOf("Nyeupe", "Nyeusi", "Bluu", "Nyekundu", "Bahari", "Kijani", "Kijani kizito", "Dhahabu", "Chungwa", "Waridi", "Zambarau", "Kijivu", "Kahawia")
+        val now = Prefs.dockColor
+        for (part in (0..13).chunked(7)) {
+            val r = row(this)
+            for (n in part) {
+                val custom = n == 13
+                val c = if (custom) now else list[n]
+                val on = if (custom) now !in list else now == c
+                val t = text(this, if (on) "✓" else if (custom) "+" else "", 18f, if (Color.red(c) + Color.green(c) + Color.blue(c) > 520) 0xFF16181D.toInt() else Color.WHITE, true)
+                t.gravity = Gravity.CENTER
+                t.background = rounded(c, 19f, if (on) 0xFF6F9BFF.toInt() else 0x66888888)
+                t.contentDescription = L(if (custom) "Rangi nyingine" else names[n])
+                t.setOnClickListener { if (custom) pickColor(now) else setDockColor(c) }
+                val f = FrameLayout(this)
+                f.addView(t, fp(38.dp, 38.dp, Gravity.CENTER))
+                r.addView(f, lp(0, 46.dp, 1f))
+            }
+            box.addView(r, lp(MATCH, WRAP))
+        }
+        g.addView(box, lp(MATCH, WRAP))
+    }
+
+    private fun pickColor(start: Int) {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(start, hsv)
+        val box = column(this)
+        box.setPadding(22.dp, 12.dp, 22.dp, 0)
+        val show = View(this)
+        show.background = rounded(start, 16f, 0x66888888)
+        box.addView(show, lp(MATCH, 56.dp, b = 10.dp))
+        for ((n, name) in listOf(L("Rangi"), L("Ukolezi"), L("Mwangaza")).withIndex()) {
+            box.addView(text(this, name, 14f, dim), lp(MATCH, WRAP, t = 6.dp))
+            val b = SeekBar(this)
+            b.max = if (n == 0) 360 else 100
+            b.progress = (hsv[n] * (if (n == 0) 1 else 100)).toInt()
+            b.contentDescription = name
+            b.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
+                    hsv[n] = if (n == 0) p.toFloat() else p / 100f
+                    show.background = rounded(Color.HSVToColor(hsv), 16f, 0x66888888)
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+            box.addView(b, lp(MATCH, 40.dp))
+        }
+        AlertDialog.Builder(this).setTitle(L("Rangi nyingine")).setView(box)
+            .setPositiveButton(L("Hifadhi")) { _, _ -> setDockColor(Color.HSVToColor(hsv)) }
+            .setNegativeButton(L("Ghairi"), null).show()
     }
 
     private fun listPage() {
@@ -380,7 +451,7 @@ class SettingsActivity : Activity() {
         toggle(L("App unazotumia zaidi juu"), "drawerTop", false, L("Mstari mmoja wa haraka juu ya orodha"))
         toggle(L("Folda za makundi"), "drawerFolders", false, L("Hupanga app zako kwenye folda, folda zikiwa kwanza"))
         toggle(L("Vichupo vya makundi"), "drawerTabs", false, L("Mawasiliano, Fedha, Kazi na mengine"))
-        toggle(L("Herufi za pembeni"), "drawerLetters", true, L("Huonekana ukipanga kwa A - Z"))
+        toggle(L("Herufi za pembeni"), "drawerLetters", false, L("Huonekana ukipanga kwa A - Z"))
         nav(L("Programu zilizofichwa"), null) { unlock() }
         section(L("Tafuta"))
         val old = if (Prefs.drawerBar in 0..2) Prefs.drawerBar else 1
