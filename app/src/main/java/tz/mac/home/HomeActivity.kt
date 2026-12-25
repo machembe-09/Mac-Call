@@ -152,7 +152,12 @@ class HomeActivity : Activity() {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             (if (dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
             (if (Prefs.statusBar) 0 else View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        requestedOrientation = if (Prefs.rotate) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        requestedOrientation = if (Prefs.rotate) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (Build.VERSION.SDK_INT >= 28) {
+            val a = window.attributes
+            a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = a
+        }
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
@@ -946,7 +951,15 @@ class HomeActivity : Activity() {
 
     // ---------- tabaka za juu ----------
 
+    /** Tabaka lililo chini ya jingine hufifishwa ili lisichanganyike na la juu. */
+    private fun dim(v: View, on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 31 && Prefs.blur)
+            v.setRenderEffect(if (on) RenderEffect.createBlurEffect(22f.dp, 22f.dp, Shader.TileMode.CLAMP) else null)
+        else (v as? ViewGroup)?.let { for (n in 0 until it.childCount) it.getChildAt(n).alpha = if (on) .12f else 1f }
+    }
+
     fun show(v: View) {
+        layers.lastOrNull()?.let { dim(it, true) }
         layers.add(v)
         v.alpha = 0f
         root.addView(v, fp(MATCH, MATCH))
@@ -956,6 +969,7 @@ class HomeActivity : Activity() {
 
     fun close(v: View) {
         if (!layers.remove(v)) return
+        layers.lastOrNull()?.let { dim(it, false) }
         hideKeyboard()
         v.animate().alpha(0f).setDuration(Prefs.ms(150)).withEndAction { root.removeView(v) }.start()
         if (layers.isEmpty()) blur(false)
