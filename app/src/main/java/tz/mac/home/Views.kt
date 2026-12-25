@@ -322,6 +322,7 @@ class Pager(c: Context) : ViewGroup(c) {
     }
 
     fun jump(n: Int) {
+        android.util.Log.w("MACP", "jump $n cur=$current sx=$scrollX kids=$childCount")
         current = n.coerceIn(0, (childCount - 1).coerceAtLeast(0))
         scroller.forceFinished(true)
         scrollTo(current * width, 0)
@@ -329,6 +330,7 @@ class Pager(c: Context) : ViewGroup(c) {
     }
 
     fun snap(n: Int) {
+        android.util.Log.w("MACP", "snap $n cur=$current sx=$scrollX " + Throwable().stackTrace.take(5).joinToString(" < ") { it.className + ":" + it.lineNumber })
         val to = n.coerceIn(0, (childCount - 1).coerceAtLeast(0))
         val dx = to * width - scrollX
         scroller.startScroll(scrollX, 0, dx, 0, (240 + 160 * abs(dx) / width.coerceAtLeast(1)).coerceAtMost(520))
@@ -415,6 +417,7 @@ class Pager(c: Context) : ViewGroup(c) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && mode == 0) { own = true; begin(e) }
         if (own) taps.onTouchEvent(e)
+        if (e.actionMasked != MotionEvent.ACTION_MOVE) android.util.Log.w("MACP", "touch " + e.actionMasked + " mode=$mode sx=$scrollX")
         vt.addMovement(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
