@@ -251,15 +251,14 @@ class HomeActivity : Activity() {
     fun rebuild(full: Boolean = false) {
         if (!ready) return
         val rel = pager.current - homeStart
-        val icon = iconPx
-        val dockH = icon + 30.dp
+        val dockH = dockHeight
         val dockBottom = maxOf(bottom, 6.dp) + 6.dp
         (dockBox.layoutParams as FrameLayout.LayoutParams).let {
             it.height = dockH
-            it.setMargins(12.dp, 0, 12.dp, dockBottom)
+            it.setMargins(Prefs.dockSide.dp, 0, Prefs.dockSide.dp, dockBottom)
             dockBox.layoutParams = it
         }
-        dockBox.background = if (Prefs.dockGlass) glass(34f, 0x38) else null
+        dockBox.background = if (Prefs.dockGlass) dockBack() else null
         (dots.layoutParams as FrameLayout.LayoutParams).let {
             it.setMargins(0, 0, 0, dockBottom + dockH + 4.dp)
             dots.layoutParams = it
@@ -278,7 +277,7 @@ class HomeActivity : Activity() {
         dockBox.removeAllViews()
         val d = CellPage(this, Prefs.dockMax, 1, true)
         d.padX = 6.dp
-        for (it in Layout.dock) d.addView(makeCell(it, false))
+        for (it in Layout.dock) d.addView(makeCell(it, Prefs.dockLabels, dockPx))
         dockBox.addView(d, fp(MATCH, MATCH))
         dock = d
 
@@ -301,12 +300,12 @@ class HomeActivity : Activity() {
         return v
     }
 
-    private fun makeCell(it: Item, label: Boolean): View {
+    private fun makeCell(it: Item, label: Boolean, size: Int = iconPx): View {
         val v: View = when (it.type) {
             Item.APP, Item.FOLDER -> {
                 val a = Apps[it.key]
                 val name = if (it.type == Item.FOLDER) L(it.title) else a?.label ?: ""
-                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, dark = Prefs.darkText)
+                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, size, Prefs.darkText)
                 c.onMinus = { removeItem(it) }
                 c.setOnClickListener { _ ->
                     if (it.type == Item.FOLDER) openFolder(it)
@@ -346,7 +345,7 @@ class HomeActivity : Activity() {
             h
         }
         val w = (resources.displayMetrics.widthPixels - 20.dp) / Prefs.cols * it.w - 14.dp
-        val h = (resources.displayMetrics.heightPixels - top - bottom - iconPx - 90.dp) / Prefs.rows * it.h - 14.dp
+        val h = (resources.displayMetrics.heightPixels - top - bottom - dockHeight - 60.dp) / Prefs.rows * it.h - 14.dp
         val dw = (w / density).toInt()
         val dh = (h / density).toInt()
         @Suppress("DEPRECATION")
@@ -366,7 +365,7 @@ class HomeActivity : Activity() {
         dockBox.alpha = a
         dots.alpha = a
         dockBox.translationY = (1 - a) * 60.dp
-        dockBox.visibility = if (a < .02f) View.INVISIBLE else View.VISIBLE
+        dockBox.visibility = if (a < .02f || !Prefs.dockOn) View.INVISIBLE else View.VISIBLE
         if (Prefs.parallax && pager.childCount > 1) try {
             val wm = android.app.WallpaperManager.getInstance(this)
             if (steps != pager.childCount) { steps = pager.childCount; wm.setWallpaperOffsetSteps(1f / (steps - 1), 0f) }
@@ -539,7 +538,7 @@ class HomeActivity : Activity() {
         if (h !== hoverView) { hoverView?.hover(false); hoverView = h; h?.hover(true) }
     }
 
-    private fun overDock(y: Float) = y > dockBox.top - 6.dp && dragItem?.small == true
+    private fun overDock(y: Float) = Prefs.dockOn && y > dockBox.top - 6.dp && dragItem?.small == true
 
     /** Ikoni iliyo chini ya kidole karibu na katikati: kuachia hapo hutengeneza folda. */
     private fun mergeTarget(x: Float, y: Float): CellView? {
@@ -551,7 +550,7 @@ class HomeActivity : Activity() {
             val v = p.getChildAt(n) as? CellView ?: continue
             if (v.tag === dragItem) continue
             val r = v.iconRect
-            if (hypot(lx - (v.left + r.centerX()), ly - (v.top + r.centerY())) < v.px * .42f) return v
+            if (hypot(lx - (v.left + r.centerX()), ly - (v.top + r.centerY())) < (r.right - r.left) * .42f) return v
         }
         return null
     }
@@ -980,7 +979,7 @@ class HomeActivity : Activity() {
     private fun place(id: Int) {
         val info = awm.getAppWidgetInfo(id) ?: return
         val cellW = (resources.displayMetrics.widthPixels - 20.dp) / Prefs.cols
-        val cellH = (resources.displayMetrics.heightPixels - top - bottom - iconPx - 90.dp) / Prefs.rows
+        val cellH = (resources.displayMetrics.heightPixels - top - bottom - dockHeight - 60.dp) / Prefs.rows
         val it = Item(Item.WIDGET, info.provider.flattenToString(), widgetId = id)
         it.w = ceil((info.minWidth + 14.dp) / cellW.toFloat()).toInt().coerceIn(1, Prefs.cols)
         it.h = ceil((info.minHeight + 14.dp) / cellH.toFloat()).toInt().coerceIn(1, Prefs.rows)

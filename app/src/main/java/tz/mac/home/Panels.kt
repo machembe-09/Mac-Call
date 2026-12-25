@@ -147,29 +147,30 @@ private fun torch(c: Context, v: View) {
 
 fun openDrawer(h: HomeActivity) {
     val layer = FrameLayout(h)
-    layer.setBackgroundColor(if (Build.VERSION.SDK_INT >= 31 && Prefs.blur) 0x99101218.toInt() else 0xEB101218.toInt())
+    layer.setBackgroundColor(((Prefs.drawerDark * 255 / 100) shl 24) or 0x101218)
     layer.isClickable = true
     val col = column(h)
     col.setPadding(0, h.top + 10.dp, 0, 0)
     val q = field(h, L("Tafuta app"))
-    col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
+    if (Prefs.drawerSearch) col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
     val body = FrameLayout(h)
     val grid = GridView(h)
     val cols = Prefs.drawerCols
-    val cellH = iconPx + (if (Prefs.drawerLabels) 38.dp else 20.dp)
+    val cellH = drawerPx + (if (Prefs.drawerLabels) 20.dp else 2.dp) + Prefs.drawerGap.dp
     grid.numColumns = cols
     grid.isVerticalScrollBarEnabled = false
     grid.clipToPadding = false
-    grid.setPadding(8.dp, 4.dp, 26.dp, h.bottom + 20.dp)
+    val letters1 = Prefs.drawerLetters && Prefs.drawerSort == 0
+    grid.setPadding(8.dp, 4.dp, if (letters1) 26.dp else 8.dp, h.bottom + 20.dp)
     grid.selector = rounded(0, 0f)
-    var list = Apps.visible
+    var list = Apps.sorted()
     val ad = object : BaseAdapter() {
         override fun getCount() = list.size
         override fun getItem(p: Int): Any = list[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
             val a = list[p]
-            val c = CellView(h, a.icon, a.label, Prefs.drawerLabels)
+            val c = CellView(h, a.icon, a.label, Prefs.drawerLabels, drawerPx)
             c.badge = Badges.of(a.pkg)
             c.layoutParams = AbsListView.LayoutParams(MATCH, cellH)
             c.setOnClickListener { Apps.launch(h, a, c); h.close(layer) }
@@ -179,7 +180,7 @@ fun openDrawer(h: HomeActivity) {
     }
     grid.adapter = ad
     body.addView(grid, fp(MATCH, MATCH))
-    q.addTextChangedListener(watch { s -> list = find(s); ad.notifyDataSetChanged() })
+    q.addTextChangedListener(watch { s -> list = if (s.isBlank()) Apps.sorted() else find(s); ad.notifyDataSetChanged() })
     q.setOnEditorActionListener { _, _, _ -> list.firstOrNull()?.let { Apps.launch(h, it, null); h.close(layer) }; true }
 
     // herufi za pembeni
@@ -198,13 +199,17 @@ fun openDrawer(h: HomeActivity) {
         if (at >= 0) grid.setSelection(at)
         true
     }
-    body.addView(side, fp(24.dp, minOf(letters.size * 19.dp, h.root.height * 3 / 5), Gravity.RIGHT or Gravity.CENTER_VERTICAL, b = h.bottom + 40.dp))
+    if (letters1) body.addView(side, fp(24.dp, minOf(letters.size * 19.dp, h.root.height * 3 / 5), Gravity.RIGHT or Gravity.CENTER_VERTICAL, b = h.bottom + 40.dp))
     col.addView(body, lp(MATCH, 0, 1f))
     layer.addView(col, fp(MATCH, MATCH))
     pullDown(h, layer) { grid.firstVisiblePosition == 0 && (grid.getChildAt(0)?.top ?: 0) >= 0 }.let { grid.setOnTouchListener(it) }
     col.translationY = h.root.height * .25f
     col.animate().translationY(0f).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
     h.show(layer)
+    if (Prefs.drawerSearch && Prefs.drawerKeyboard) {
+        q.requestFocus()
+        q.postDelayed({ h.getSystemService(InputMethodManager::class.java).showSoftInput(q, 0) }, 200)
+    }
 }
 
 /** Kuvuta chini ukiwa juu kabisa ya orodha hufunga tabaka. */

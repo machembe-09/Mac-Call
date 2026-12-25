@@ -68,6 +68,11 @@ fun fp(w: Int, h: Int, g: Int = Gravity.TOP or Gravity.LEFT, l: Int = 0, t: Int 
 }
 
 val iconPx: Int get() = (60.dp * Prefs.iconPct / 100f).toInt()
+val dockPx: Int get() = (60.dp * Prefs.dockPct / 100f).toInt()
+val drawerPx: Int get() = (60.dp * Prefs.drawerPct / 100f).toInt()
+/** Urefu wa dock yote: ikoni, jina kama lipo, na nafasi ya juu na chini. */
+val dockHeight: Int get() = if (!Prefs.dockOn) 0 else dockPx + (if (Prefs.dockLabels) 20.dp else 0) + 2 * Prefs.dockPad.dp
+fun dockBack() = glass(Prefs.dockRadius.toFloat(), Prefs.dockAlpha * 255 / 100)
 
 /** Ikoni moja (app au folda) pamoja na jina, namba ya arifa na kitufe cha kuondoa. */
 @SuppressLint("ViewConstructor")
@@ -98,10 +103,12 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
 
     val iconRect: RectF
         get() {
-            val block = px + (if (showLabel) 20.dp else 0)
-            val x = (width - px) / 2f
-            val y = ((height - block) / 2f).coerceAtLeast(0f)
-            dst.set(x, y, x + px, y + px)
+            // ikoni isizidi nafasi yake hata ukubwa ukiwa mkubwa na safu zikiwa nyingi
+            val lab = if (showLabel) 20.dp else 0
+            val s = minOf(px, width - 6.dp, height - lab).coerceAtLeast(1)
+            val x = (width - s) / 2f
+            val y = ((height - s - lab) / 2f).coerceAtLeast(0f)
+            dst.set(x, y, x + s, y + s)
             return dst
         }
 

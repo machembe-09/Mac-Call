@@ -145,6 +145,13 @@ object Apps {
         Prefs.version = v
     }
 
+    /** Mpangilio wa orodha ya app zote: A hadi Z, zinazotumika zaidi, au mpya kwanza. */
+    fun sorted(): List<AppInfo> = when (Prefs.drawerSort) {
+        1 -> visible.sortedByDescending { uses[it.key] ?: 0 }
+        2 -> visible.sortedByDescending { it.installed }
+        else -> visible
+    }
+
     fun top(n: Int): List<AppInfo> = visible.sortedByDescending { uses[it.key] ?: 0 }.take(n)
 
     private fun String.any(vararg w: String) = w.any { this.contains(it) }

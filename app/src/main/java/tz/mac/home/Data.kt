@@ -13,7 +13,15 @@ object Prefs {
     var iconVersion = 0
 
     fun init(c: Context) {
-        if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("mac_home", Context.MODE_PRIVATE)
+        if (!::sp.isInitialized) {
+            sp = c.applicationContext.getSharedPreferences("mac_home", Context.MODE_PRIVATE)
+            split()
+        }
+    }
+
+    /** Dock na orodha ya app zina ukubwa wao wenyewe. Mara ya kwanza huanza na ukubwa wa Home. */
+    private fun split() {
+        for (k in arrayOf("dockPct", "drawerPct")) if (!sp.contains(k)) put(k, iconPct)
     }
 
     fun b(k: String, d: Boolean): Boolean = sp.getBoolean(k, d)
@@ -36,6 +44,20 @@ object Prefs {
     val rows get() = i("rows", 6)
     val dockMax get() = i("dockMax", 4)
     val iconPct get() = i("iconPct", 100)
+    val dockOn get() = b("dockOn", true)
+    val dockPct get() = i("dockPct", 100)
+    val dockLabels get() = b("dockLabels", false)
+    val dockAlpha get() = i("dockAlpha", 22)
+    val dockRadius get() = i("dockRadius", 34)
+    val dockPad get() = i("dockPad", 15)
+    val dockSide get() = i("dockSide", 12)
+    val drawerPct get() = i("drawerPct", 100)
+    val drawerGap get() = i("drawerGap", 18)
+    val drawerDark get() = i("drawerDark", if (blur && android.os.Build.VERSION.SDK_INT >= 31) 60 else 92)
+    val drawerSort get() = i("drawerSort", 0)
+    val drawerSearch get() = b("drawerSearch", true)
+    val drawerLetters get() = b("drawerLetters", true)
+    val drawerKeyboard get() = b("drawerKeyboard", false)
     val labels get() = b("labels", true)
     val drawerLabels get() = b("drawerLabels", true)
     val drawerCols get() = i("drawerCols", 4)
@@ -93,6 +115,7 @@ object Prefs {
             }
         }
         e.commit()
+        split()
         // Widget za Android haziwezi kuhamishwa na nakala: namba zake ni za simu hii tu.
         Layout.load()
         for (p in Layout.pages) p.removeAll { it.type == Item.WIDGET }
