@@ -26,13 +26,15 @@ setp() { adb shell cmd package set-home-activity com.google.android.apps.nexusla
 home_() { adb shell input keyevent HOME; sleep "${1:-5}"; }
 page() { adb shell am start -S -n $P/.SettingsActivity --es page "$1" >/dev/null; shot "$1" 3; for i in $(seq 1 ${2:-0}); do adb shell input swipe $(at 50 85) $(at 50 40) 300; shot "$1-$i" 1; done; }
 sleep 3
-setp drawerTabs=true drawerTop=true drawerFolders=true lang=1 drawerCols=5
-home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; sleep 1; shot a 0; shot b 1; shot c 2
-adb shell input swipe $(at 80 13) $(at 20 13) 200; shot vuta 1
-adb shell input tap $(at 50 13); shot gusa 1; shot gusa2 2
-adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames|50th|90th" | sed 's/^/@@CRASH /'
-adb shell am start -S -n $P/.SettingsActivity --es page dock >/dev/null; sleep 3
-adb shell input swipe $(at 50 85) $(at 50 45) 500; sleep 1
-tapon "Other color"; sleep 2; adb shell input tap $(at 40 57); sleep 1; adb shell input tap $(at 81 69); shot rangi-yangu 2
+setp drawerTabs=true drawerTop=true drawerFolders=true lang=1 drawerCols=4 drawerRows=4 drawerStyle=2 appSpeed=60
+home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; sleep 1; shot a 0; shot b 2
+adb shell input swipe $(at 20 60) $(at 85 60) 300; shot vuta-kulia 0
+adb shell input swipe $(at 85 60) $(at 15 60) 300; shot vuta-kushoto 0
+adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|50th|90th" | sed 's/^/@@CRASH /'
+adb shell input swipe $(at 50 60) $(at 50 60) 900; shot menyu 2; adb shell input keyevent BACK; sleep 1
+adb shell input swipe $(at 50 13) $(at 20 13) 250; shot vichupo 0
+adb shell input tap $(at 50 13); shot kichupo 2
+adb shell input swipe $(at 50 45) $(at 50 75) 300; shot imefungwa 2
+page list 1
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

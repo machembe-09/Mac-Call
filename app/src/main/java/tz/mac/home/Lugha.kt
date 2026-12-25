@@ -4,6 +4,12 @@ package tz.mac.home
 fun L(s: String): String = if (Prefs.lang == 1) EN[s] ?: s else s
 
 private val EN = mapOf(
+    "Wima (vertical)" to "Vertical",
+    "Pembeni (horizontal)" to "Horizontal",
+    "App ziteleze zenyewe" to "Apps slide by themselves",
+    "Kwenda kushoto bila kuisha. Unaweza pia kuzivuta kwa kidole" to "To the left without end. You can also drag them by hand",
+    "Kasi ya app" to "Apps speed",
+    "Kasi ya vichupo" to "Tabs speed",
     "Majina yanayoteleza" to "Sliding names",
     "Marefu tu" to "Long names only",
     "Yote" to "All names",

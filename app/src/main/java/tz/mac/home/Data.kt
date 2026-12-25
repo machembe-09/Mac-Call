@@ -49,9 +49,12 @@ object Prefs {
     val dockLabels get() = b("dockLabels", false)
     val dockAlpha get() = i("dockAlpha", 22)
     /** Majina yanayoteleza: 0 zima, 1 marefu tu, 2 yote */
-    val drawerSlide get() = i("drawerSlide", 2)
+    val drawerSlide get() = i("drawerSlide", 0)
     val homeSlide get() = i("homeSlide", 0)
     val tabSlide get() = b("tabSlide", true)
+    /** App za pembeni zijiteleze zenyewe, na kasi yake. */
+    val appSlide get() = b("appSlide", true)
+    val appSpeed get() = i("appSpeed", 26)
     val slideSpeed get() = i("slideSpeed", 26)
     val dockColor get() = i("dockColor", -1)
     val dockRadius get() = i("dockRadius", 34)

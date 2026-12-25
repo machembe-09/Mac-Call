@@ -825,7 +825,14 @@ object Slide {
 class Ribbon(c: Context) : FrameLayout(c) {
     val row = row(c)
     var copies = 1
-    private var off = 0f
+    /** Jaza urefu wote uliopo (kwa app), badala ya urefu wa yaliyomo (kwa vichupo). */
+    var fill = false
+    /** Kasi ya kujisogeza yenyewe kwa dp kwa sekunde. 0 = haijisogezi. */
+    var speed: () -> Int = { if (Prefs.tabSlide) Prefs.slideSpeed else 0 }
+    /** Kuvuta kidole chini. */
+    var onPull: (() -> Unit)? = null
+    private var downY = 0f
+    var off = 0f
     private var push = 0f
     private var last = 0L
     private var downX = 0f
@@ -839,6 +846,7 @@ class Ribbon(c: Context) : FrameLayout(c) {
 
     override fun onMeasure(ws: Int, hs: Int) {
         row.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), hs)
+        if (fill) row.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(hs), MeasureSpec.EXACTLY))
         setMeasuredDimension(MeasureSpec.getSize(ws), row.measuredHeight)
     }
 
@@ -846,7 +854,8 @@ class Ribbon(c: Context) : FrameLayout(c) {
 
     private fun move(d: Float) {
         val unit = row.width / copies.toFloat()
-        if (unit <= 0) return
+        // yote yanaonekana tayari: hakuna cha kuteleza
+        if (unit <= 0 || copies < 2) return
         off = ((off + d) % unit + unit) % unit
         scrollTo(off.toInt(), 0)
     }
@@ -859,7 +868,7 @@ class Ribbon(c: Context) : FrameLayout(c) {
             if (!held && !Slide.hold) {
                 push *= (1 - 3.5f * dt)
                 if (abs(push) < 8.dp) push = 0f
-                val auto = if (Prefs.tabSlide && !Prefs.noAnim) Prefs.slideSpeed * density else 0f
+                val auto = if (Prefs.noAnim) 0f else speed() * density
                 move((auto + push) * dt)
             }
             postOnAnimation(this)
@@ -871,8 +880,20 @@ class Ribbon(c: Context) : FrameLayout(c) {
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { held = true; drag = false; push = 0f; downX = e.x; lastX = e.x; vt.clear() }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> held = false
+            MotionEvent.ACTION_DOWN -> { held = true; drag = false; push = 0f; downX = e.x; downY = e.y; lastX = e.x; vt.clear() }
+            MotionEvent.ACTION_UP -> {
+                held = false
+                val dy = e.y - downY
+                if (onPull != null && !drag && dy > 90.dp && abs(e.x - downX) < dy / 2) {
+                    val c = MotionEvent.obtain(e)
+                    c.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(c)
+                    c.recycle()
+                    onPull?.invoke()
+                    return true
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> held = false
         }
         vt.addMovement(e)
         return super.dispatchTouchEvent(e)

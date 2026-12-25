@@ -262,6 +262,35 @@ fun openDrawer(h: HomeActivity) {
         body.removeAllViews()
         val cols = Prefs.drawerCols
         if (Prefs.drawerStyle == 2) {
+            // ukurasa mmoja mrefu: app hupangwa juu kwenda chini, na mstari wote huteleza kushoto
+            val rows = Prefs.drawerRows
+            val rib = Ribbon(h)
+            rib.fill = true
+            rib.speed = { if (Prefs.appSlide && q.text.isBlank()) Prefs.appSpeed else 0 }
+            rib.onPull = { h.close(layer); if (Prefs.drawerPull) openSearch(h) }
+            val screen = h.resources.displayMetrics.widthPixels
+            val cw = screen / cols
+            val stacks = items.chunked(rows)
+            rib.copies = if (stacks.size * cw > screen) 2 else 1
+            for (k in 0 until rib.copies) for (part in stacks) {
+                val v = column(h)
+                for (n in 0 until rows) {
+                    val a = part.getOrNull(n)
+                    v.addView(if (a == null) View(h) else if (a is AppInfo) cell(a) else folderCell(a as Pair<*, *>), lp(MATCH, 0, 1f))
+                }
+                rib.row.addView(v, lp(cw, MATCH))
+            }
+            if (Prefs.drawerKeep && s.isBlank() && group == null) {
+                rib.off = drawerPos.toFloat()
+                rib.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {}
+                    override fun onViewDetachedFromWindow(v: View) { drawerPos = rib.off.toInt() }
+                })
+            }
+            body.addView(rib, fp(MATCH, MATCH, b = h.bottom + 8.dp))
+            return
+        }
+        if (Prefs.drawerStyle == 3) {
             // kurasa za pembeni
             val pg = Pager(h)
             val rows = Prefs.drawerRows

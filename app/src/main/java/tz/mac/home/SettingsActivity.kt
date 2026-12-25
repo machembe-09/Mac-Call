@@ -438,12 +438,15 @@ class SettingsActivity : Activity() {
         if (!Prefs.drawerMatch) slider(L("Ukubwa wa ikoni"), "drawerPct", Prefs.drawerPct, 40, 130, "%", again)
         toggle(L("Majina ya app"), "drawerLabels", true, after = again)
         slider(L("Ukubwa wa maandishi"), "drawerText", Prefs.drawerText, 8, 18, "", again)
-        choice(L("Majina yanayoteleza"), "drawerSlide", 2, listOf(L("Zima"), L("Marefu tu"), L("Yote")))
-        slider(L("Kasi ya kuteleza"), "slideSpeed", Prefs.slideSpeed, 8, 90, "")
+        choice(L("Majina yanayoteleza"), "drawerSlide", 0, listOf(L("Zima"), L("Marefu tu"), L("Yote")))
         section(L("Mtindo"))
-        choice(L("Mtindo wa orodha"), "drawerStyle", 0, listOf(L("Gridi ya wima"), L("Orodha yenye majina"), L("Kurasa za pembeni")))
+        choice(L("Mtindo wa orodha"), "drawerStyle", 0, listOf(L("Wima (vertical)"), L("Orodha yenye majina"), L("Pembeni (horizontal)"), L("Kurasa za pembeni")))
+        if (Prefs.drawerStyle == 2) {
+            toggle(L("App ziteleze zenyewe"), "appSlide", true, L("Kwenda kushoto bila kuisha. Unaweza pia kuzivuta kwa kidole"))
+            slider(L("Kasi ya app"), "appSpeed", Prefs.appSpeed, 8, 120, "")
+        }
         num(L("Ikoni kwa upana"), "drawerCols", 4, 3..7)
-        if (Prefs.drawerStyle == 2) num(L("Ikoni kwa urefu"), "drawerRows", 5, 3..8)
+        if (Prefs.drawerStyle >= 2) num(L("Ikoni kwa urefu"), "drawerRows", 5, 3..8)
         else slider(L("Nafasi kati ya mistari"), "drawerGap", Prefs.drawerGap, 4, 48, "", again)
         choice(L("Mwondoko wa kufungua"), "drawerAnim", 0, listOf(L("Panda juu"), L("Kukua"), L("Kufifia")))
         section(L("Rangi"))
@@ -455,6 +458,7 @@ class SettingsActivity : Activity() {
         toggle(L("Folda za makundi"), "drawerFolders", false, L("Hupanga app zako kwenye folda, folda zikiwa kwanza"))
         toggle(L("Vichupo vya makundi"), "drawerTabs", false, L("Mawasiliano, Fedha, Kazi na mengine"), after = { draw() })
         if (Prefs.drawerTabs) toggle(L("Vichupo viteleze vyenyewe"), "tabSlide", true, L("Kwenda kushoto bila kuisha"))
+        if (Prefs.drawerTabs || Prefs.drawerSlide > 0) slider(L("Kasi ya vichupo"), "slideSpeed", Prefs.slideSpeed, 8, 120, "")
         toggle(L("Herufi za pembeni"), "drawerLetters", false, L("Huonekana ukipanga kwa A - Z"))
         nav(L("Programu zilizofichwa"), null) { unlock() }
         section(L("Tafuta"))
@@ -466,7 +470,7 @@ class SettingsActivity : Activity() {
         toggle(L("Jifunge app ikifunguliwa"), "drawerClose", true)
         toggle(L("Kumbuka nilipoishia"), "drawerKeep", false, L("Isirudi mwanzo kila ikifunguliwa"))
         nav(L("Namna ya kufungua orodha"), L("Chagua ishara")) { go("gestures") }
-        reset("drawerSlide", "slideSpeed", "tabSlide", "drawerMatch", "drawerPct", "drawerLabels", "drawerText", "drawerStyle", "drawerCols", "drawerRows", "drawerGap", "drawerAnim", "drawerColor", "drawerDark", "drawerSort",
+        reset("appSlide", "appSpeed", "drawerSlide", "slideSpeed", "tabSlide", "drawerMatch", "drawerPct", "drawerLabels", "drawerText", "drawerStyle", "drawerCols", "drawerRows", "drawerGap", "drawerAnim", "drawerColor", "drawerDark", "drawerSort",
             "drawerTop", "drawerFolders", "drawerTabs", "drawerLetters", "drawerBar", "drawerSearch", "drawerKeyboard", "drawerPull", "drawerClose", "drawerKeep")
     }
 
