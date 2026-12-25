@@ -26,16 +26,13 @@ setp() { adb shell cmd package set-home-activity com.google.android.apps.nexusla
 home_() { adb shell input keyevent HOME; sleep "${1:-5}"; }
 page() { adb shell am start -S -n $P/.SettingsActivity --es page "$1" >/dev/null; shot "$1" 3; for i in $(seq 1 ${2:-0}); do adb shell input swipe $(at 50 85) $(at 50 40) 300; shot "$1-$i" 1; done; }
 sleep 3
-adb shell am start -S -n $P/.SettingsActivity --es page dock >/dev/null; sleep 3
-adb shell input swipe $(at 50 85) $(at 50 45) 500; sleep 1; shot rangi 1
-tapon Nyekundu; shot nyekundu 2
-home_; shot home-nyekundu 1
-adb shell input swipe $(at 50 65) $(at 50 25) 200; shot orodha 3; adb shell input keyevent BACK; sleep 1
+setp drawerTabs=true drawerTop=true drawerFolders=true lang=1 drawerCols=5
+home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; sleep 1; shot a 0; shot b 1; shot c 2
+adb shell input swipe $(at 80 13) $(at 20 13) 200; shot vuta 1
+adb shell input tap $(at 50 13); shot gusa 1; shot gusa2 2
+adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames|50th|90th" | sed 's/^/@@CRASH /'
 adb shell am start -S -n $P/.SettingsActivity --es page dock >/dev/null; sleep 3
 adb shell input swipe $(at 50 85) $(at 50 45) 500; sleep 1
-tapon "Rangi nyingine"; sleep 1; set -- $(B "Rangi"); echo "@@CRASH hue $*"
-adb shell input tap $(at 50 53); shot chagua 1
-tapon Hifadhi || true; tapon HIFADHI; shot rangi-yangu 2
-home_; shot home-rangi 1
+tapon "Other color"; sleep 2; adb shell input tap $(at 40 57); sleep 1; adb shell input tap $(at 81 69); shot rangi-yangu 2
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

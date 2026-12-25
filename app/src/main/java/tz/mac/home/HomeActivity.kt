@@ -342,7 +342,7 @@ class HomeActivity : Activity() {
             Item.APP, Item.FOLDER -> {
                 val a = Apps[it.key]
                 val name = if (it.type == Item.FOLDER) L(it.title) else a?.label ?: ""
-                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, size, Prefs.darkText, sp)
+                val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, size, Prefs.darkText, sp, Prefs.homeSlide)
                 c.onMinus = { removeItem(it) }
                 c.setOnClickListener { _ ->
                     if (it.type == Item.FOLDER) openFolder(it)
@@ -953,6 +953,7 @@ class HomeActivity : Activity() {
 
     /** Tabaka lililo chini ya jingine hufifishwa ili lisichanganyike na la juu. */
     private fun dim(v: View, on: Boolean) {
+        Slide.hold = on
         if (Build.VERSION.SDK_INT >= 31 && Prefs.blur)
             v.setRenderEffect(if (on) RenderEffect.createBlurEffect(22f.dp, 22f.dp, Shader.TileMode.CLAMP) else null)
         else (v as? ViewGroup)?.let { for (n in 0 until it.childCount) it.getChildAt(n).alpha = if (on) .12f else 1f }

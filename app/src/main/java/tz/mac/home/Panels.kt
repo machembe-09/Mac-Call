@@ -210,6 +210,7 @@ private var drawerPos = 0
 fun openDrawer(h: HomeActivity) {
     val light = Prefs.drawerColor == 2 && Prefs.drawerDark > 45
     val ink = if (light) 0xFF16181D.toInt() else Color.WHITE
+    Slide.start()
     val layer = FrameLayout(h)
     layer.setBackgroundColor(drawerBack)
     layer.isClickable = true
@@ -231,12 +232,12 @@ fun openDrawer(h: HomeActivity) {
     if (Prefs.drawerBar == 2) q.visibility = View.GONE
 
     var group: String? = null
-    val tabs = row(h)
+    val tabs = Ribbon(h)
     val often = row(h)
     val body = FrameLayout(h)
     fun go(a: AppInfo, v: View?) { Apps.launch(h, a, v); if (Prefs.drawerClose) h.close(layer) }
     fun cell(a: AppInfo): CellView {
-        val c = CellView(h, a.icon, a.label, Prefs.drawerLabels, drawerPx, light, Prefs.drawerText)
+        val c = CellView(h, a.icon, a.label, Prefs.drawerLabels, drawerPx, light, Prefs.drawerText, Prefs.drawerSlide)
         c.badge = Badges.of(a.pkg)
         c.setOnClickListener { go(a, c) }
         c.setOnLongClickListener { h.hideKeyboard(); h.press(c, Item(Item.APP, a.key), null); true }
@@ -245,7 +246,7 @@ fun openDrawer(h: HomeActivity) {
     fun folderCell(g: Pair<*, *>): CellView {
         val name = g.first as String
         val keys = (g.second as List<*>).map { (it as AppInfo).key }
-        val c = CellView(h, Icons.folder(keys), L(name), Prefs.drawerLabels, drawerPx, light, Prefs.drawerText)
+        val c = CellView(h, Icons.folder(keys), L(name), Prefs.drawerLabels, drawerPx, light, Prefs.drawerText, Prefs.drawerSlide)
         c.setOnClickListener { h.hideKeyboard(); h.appPanel(L(name), keys, null) }
         return c
     }
@@ -352,24 +353,20 @@ fun openDrawer(h: HomeActivity) {
     if (Prefs.drawerTabs) {
         val names = listOf<String?>(null) + Apps.groups().map { it.first }
         fun paint() {
-            tabs.removeAllViews()
-            for (g in names) {
+            tabs.row.removeAllViews()
+            tabs.copies = 5
+            for (k in 0 until tabs.copies) for (g in names) {
                 val on = g == group
                 val t = text(h, if (g == null) L("Zote") else L(g), 14f, if (on) Color.WHITE else ink, true)
                 t.gravity = Gravity.CENTER
                 t.setPadding(14.dp, 0, 14.dp, 0)
                 t.background = rounded(if (on) Prefs.accent else if (light) 0x1F000000 else 0x2EFFFFFF, 17f)
                 t.setOnClickListener { group = g; paint(); render() }
-                tabs.addView(t, lp(WRAP, 34.dp, r = 8.dp))
+                tabs.row.addView(t, lp(WRAP, 34.dp, r = 8.dp))
             }
         }
         paint()
-        val hs = HorizontalScrollView(h)
-        hs.isHorizontalScrollBarEnabled = false
-        hs.clipToPadding = false
-        hs.setPadding(16.dp, 0, 8.dp, 0)
-        hs.addView(tabs)
-        col.addView(hs, lp(MATCH, WRAP, b = 8.dp))
+        col.addView(tabs, lp(MATCH, WRAP, b = 8.dp))
     }
     for (a in Apps.top(Prefs.drawerCols)) often.addView(cell(a), lp(0, drawerCell, 1f))
     often.background = rounded(if (light) 0x14000000 else 0x1FFFFFFF, 20f)

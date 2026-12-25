@@ -81,7 +81,9 @@ fun dockBack() = rounded(((Prefs.dockAlpha * 255 / 100) shl 24) or (Prefs.dockCo
 
 /** Ikoni moja (app au folda) pamoja na jina, namba ya arifa na kitufe cha kuondoa. */
 @SuppressLint("ViewConstructor")
-class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: Boolean, val px: Int = iconPx, private val dark: Boolean = false, private val sp: Int = 12) : View(c) {
+class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: Boolean, val px: Int = iconPx, private val dark: Boolean = false, private val sp: Int = 12, slide: Int = 0) : View(c) {
+    private val slide = if (Prefs.noAnim) 0 else slide
+    private var fadeW = 0
     var badge = 0
         set(v) { if (field != v) { field = v; invalidate() } }
     var editing = false
@@ -130,6 +132,13 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
         icon?.let { canvas.drawBitmap(it, null, r, paint) }
         if (showLabel) {
             val max = width - 4f.dp
+            val tw = tp.measureText(label)
+            if (slide == 2 || slide == 1 && tw > max) {
+                slideLabel(canvas, tw, max, r.bottom + tp.textSize + 4f.dp)
+                if (badge > 0 && !editing) drawBadge(canvas, r)
+                if (editing && onMinus != null) drawMinus(canvas, r.left + 2f.dp, r.top + 2f.dp)
+                return
+            }
             var s = label
             if (tp.measureText(s) > max) {
                 val n = tp.breakText(s, true, max - tp.measureText("…"), null)
@@ -139,6 +148,31 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
         }
         if (badge > 0 && !editing) drawBadge(canvas, r)
         if (editing && onMinus != null) drawMinus(canvas, r.left + 2f.dp, r.top + 2f.dp)
+    }
+
+    /** Jina linateleza kushoto bila kuisha: nakala ya pili huingia kulia ya kwanza ikitoka. */
+    private fun slideLabel(canvas: Canvas, tw: Float, box: Float, y: Float) {
+        val left = (width - box) / 2
+        if (fadeW != width) {
+            fadeW = width
+            val c = tp.color
+            val clear = c and 0xFFFFFF
+            tp.shader = LinearGradient(left, 0f, left + box, 0f, intArrayOf(clear, c, c, clear), floatArrayOf(0f, .1f, .9f, 1f), Shader.TileMode.CLAMP)
+        }
+        val unit = maxOf(tw + 26f.dp, box)
+        val first = if (tw < box) (box - tw) / 2 else box * .1f
+        val off = Slide.travel() % unit
+        tp.textAlign = Paint.Align.LEFT
+        canvas.save()
+        canvas.clipRect(left, 0f, left + box, height.toFloat())
+        var x = left + first - off
+        while (x < left + box) {
+            if (x + tw > left) canvas.drawText(label, x, y, tp)
+            x += unit
+        }
+        canvas.restore()
+        tp.textAlign = Paint.Align.CENTER
+        if (Slide.hold) postInvalidateDelayed(300) else postInvalidateOnAnimation()
     }
 
     private fun drawBadge(canvas: Canvas, r: RectF) {
@@ -775,5 +809,86 @@ class Shade(c: Context) : View(c) {
         p.color = 0xFF000000.toInt()
         if (!Prefs.statusClear) canvas.drawRect(0f, 0f, w, top0.toFloat(), p)
         if (!Prefs.navClear) canvas.drawRect(0f, h - bottom0, w, h, p)
+    }
+}
+
+/** Saa moja ya vitu vyote vinavyoteleza, ili viende pamoja. */
+object Slide {
+    /** true wakati folda au kitu kingine kimefunika orodha: hakuna haja ya kuendelea kuchora. */
+    var hold = false
+    private var t0 = 0L
+    fun start() { t0 = android.os.SystemClock.uptimeMillis() + 900 }
+    fun travel(): Float = (android.os.SystemClock.uptimeMillis() - t0).coerceAtLeast(0) / 1000f * Prefs.slideSpeed * density
+}
+
+/** Mstari usio na mwisho: hujisogeza kushoto, na unaweza kuuvuta kwa kidole upande wowote. */
+class Ribbon(c: Context) : FrameLayout(c) {
+    val row = row(c)
+    var copies = 1
+    private var off = 0f
+    private var push = 0f
+    private var last = 0L
+    private var downX = 0f
+    private var lastX = 0f
+    private var held = false
+    private var drag = false
+    private val vt: VelocityTracker = VelocityTracker.obtain()
+    private val slop = ViewConfiguration.get(c).scaledTouchSlop
+
+    init { addView(row, LayoutParams(WRAP, WRAP)) }
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        row.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), hs)
+        setMeasuredDimension(MeasureSpec.getSize(ws), row.measuredHeight)
+    }
+
+    override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) = row.layout(0, 0, row.measuredWidth, row.measuredHeight)
+
+    private fun move(d: Float) {
+        val unit = row.width / copies.toFloat()
+        if (unit <= 0) return
+        off = ((off + d) % unit + unit) % unit
+        scrollTo(off.toInt(), 0)
+    }
+
+    private val step = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.uptimeMillis()
+            val dt = ((now - last) / 1000f).coerceIn(0f, .05f)
+            last = now
+            if (!held && !Slide.hold) {
+                push *= (1 - 3.5f * dt)
+                if (abs(push) < 8.dp) push = 0f
+                val auto = if (Prefs.tabSlide && !Prefs.noAnim) Prefs.slideSpeed * density else 0f
+                move((auto + push) * dt)
+            }
+            postOnAnimation(this)
+        }
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); last = android.os.SystemClock.uptimeMillis(); postOnAnimation(step) }
+    override fun onDetachedFromWindow() { removeCallbacks(step); super.onDetachedFromWindow() }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { held = true; drag = false; push = 0f; downX = e.x; lastX = e.x; vt.clear() }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> held = false
+        }
+        vt.addMovement(e)
+        return super.dispatchTouchEvent(e)
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_MOVE && abs(e.x - downX) > slop) { drag = true; lastX = e.x }
+        return drag
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> { move(lastX - e.x); lastX = e.x }
+            MotionEvent.ACTION_UP -> { vt.computeCurrentVelocity(1000); push = -vt.xVelocity }
+        }
+        return true
     }
 }
