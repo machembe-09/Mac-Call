@@ -295,10 +295,13 @@ class HomeActivity : Activity() {
         if (editing) wiggle()
     }
 
+    /** Wakati wa kuhariri, kurasa hushuka kidogo kuacha nafasi ya vitufe vya juu. */
+    private val padTop get() = top + (if (editing) 50 else 12).dp
+
     private fun makePage(p: MutableList<Item>, padB: Int): CellPage {
         val v = CellPage(this, Prefs.cols, Prefs.rows)
         v.padX = 10.dp
-        v.padTop = top + 12.dp
+        v.padTop = padTop
         v.padBottom = padB
         for (it in p) v.addView(makeCell(it, Prefs.labels))
         return v
@@ -416,6 +419,7 @@ class HomeActivity : Activity() {
             if (Layout.prune()) rebuild()
             Layout.save()
         }
+        for (n in 0 until pager.childCount) (pager.getChildAt(n) as? CellPage)?.let { it.padTop = padTop; it.requestLayout() }
         wiggle()
     }
 
