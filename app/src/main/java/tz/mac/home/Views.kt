@@ -854,8 +854,13 @@ class Ribbon(c: Context) : FrameLayout(c) {
 
     private fun move(d: Float) {
         val unit = row.width / copies.toFloat()
-        // yote yanaonekana tayari: hakuna cha kuteleza
-        if (unit <= 0 || copies < 2) return
+        if (unit <= 0) return
+        if (copies < 2) {
+            // yenye mwisho: husimama mwanzoni na mwishoni
+            off = (off + d).coerceIn(0f, (row.width - width).coerceAtLeast(0).toFloat())
+            scrollTo(off.toInt(), 0)
+            return
+        }
         off = ((off + d) % unit + unit) % unit
         scrollTo(off.toInt(), 0)
     }

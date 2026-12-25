@@ -54,6 +54,8 @@ object Prefs {
     val tabSlide get() = b("tabSlide", true)
     /** App za pembeni zijiteleze zenyewe, na kasi yake. */
     val appSlide get() = b("appSlide", true)
+    /** 0 bila mwisho, 1 yenye mwisho */
+    val appEnd get() = i("appEnd", 0)
     val appSpeed get() = i("appSpeed", 26)
     val slideSpeed get() = i("slideSpeed", 26)
     val dockColor get() = i("dockColor", -1)

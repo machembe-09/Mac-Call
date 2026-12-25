@@ -271,7 +271,7 @@ fun openDrawer(h: HomeActivity) {
             val screen = h.resources.displayMetrics.widthPixels
             val cw = screen / cols
             val stacks = items.chunked(rows)
-            rib.copies = if (stacks.size * cw > screen) 2 else 1
+            rib.copies = if (Prefs.appEnd == 0 && stacks.size * cw > screen) 2 else 1
             for (k in 0 until rib.copies) for (part in stacks) {
                 val v = column(h)
                 for (n in 0 until rows) {
