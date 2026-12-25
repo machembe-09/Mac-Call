@@ -52,9 +52,9 @@ fun buildToday(h: HomeActivity): View {
     sc.addView(col)
     val ink = if (Prefs.darkText) 0xFF16181D.toInt() else Color.WHITE
     val n = Calendar.getInstance()
-    col.addView(text(h, "Leo", 34f, ink, true))
+    col.addView(text(h, L("Leo"), 34f, ink, true))
     col.addView(text(h, DAYS[n.get(Calendar.DAY_OF_WEEK) - 1] + ", " + n.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[n.get(Calendar.MONTH)], 16f, ink))
-    col.addView(searchPill(h, "Tafuta"), lp(MATCH, 46.dp, t = 14.dp))
+    col.addView(searchPill(h, L("Tafuta")), lp(MATCH, 46.dp, t = 14.dp))
 
     fun card(kind: String): Boxed {
         val k = InfoCard(h, kind)
@@ -77,14 +77,14 @@ fun buildToday(h: HomeActivity): View {
     box.background = glass(24f, 0x3D)
     box.setPadding(8.dp, 14.dp, 8.dp, 10.dp)
     val all = listOf(
-        Triple("Tochi", R.drawable.ic_torch) { v: View -> torch(h, v) },
+        Triple(L("Tochi"), R.drawable.ic_torch) { v: View -> torch(h, v) },
         Triple("Wi-Fi", R.drawable.ic_wifi) { _: View -> panel(h, "android.settings.panel.action.WIFI", Settings.ACTION_WIFI_SETTINGS) },
         Triple("Bluetooth", R.drawable.ic_bt) { _: View -> Apps.open(h, Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-        Triple("Data", R.drawable.ic_data) { _: View -> panel(h, "android.settings.panel.action.INTERNET_CONNECTIVITY", Settings.ACTION_DATA_ROAMING_SETTINGS) },
-        Triple("Sauti", R.drawable.ic_vol) { _: View -> h.getSystemService(AudioManager::class.java).adjustVolume(AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI) },
-        Triple("Kengele", R.drawable.ic_alarm) { _: View -> Apps.open(h, Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) },
-        Triple("Funga", R.drawable.ic_lock) { _: View -> h.lock() },
-        Triple("Mipangilio", R.drawable.ic_tune) { _: View -> Apps.open(h, Intent(Settings.ACTION_SETTINGS)) }
+        Triple(L("Data"), R.drawable.ic_data) { _: View -> panel(h, "android.settings.panel.action.INTERNET_CONNECTIVITY", Settings.ACTION_DATA_ROAMING_SETTINGS) },
+        Triple(L("Sauti"), R.drawable.ic_vol) { _: View -> h.getSystemService(AudioManager::class.java).adjustVolume(AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI) },
+        Triple(L("Kengele"), R.drawable.ic_alarm) { _: View -> Apps.open(h, Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) },
+        Triple(L("Funga"), R.drawable.ic_lock) { _: View -> h.lock() },
+        Triple(L("Mipangilio"), R.drawable.ic_tune) { _: View -> Apps.open(h, Intent(Settings.ACTION_SETTINGS)) }
     )
     for (r in all.chunked(4)) {
         val l = row(h)
@@ -111,12 +111,12 @@ fun buildToday(h: HomeActivity): View {
     val note = column(h)
     note.background = rounded(0xFFFFF6D6.toInt(), 24f)
     note.setPadding(18.dp, 14.dp, 18.dp, 14.dp)
-    note.addView(text(h, "Kumbukumbu", 14f, 0xFF9A6B00.toInt(), true))
+    note.addView(text(h, L("Kumbukumbu"), 14f, 0xFF9A6B00.toInt(), true))
     val e = EditText(h)
     e.background = null
     e.setPadding(0, 6.dp, 0, 0)
     e.setText(Prefs.s("note", ""))
-    e.hint = "Andika jambo la kukumbuka leo"
+    e.hint = L("Andika jambo la kukumbuka leo")
     e.setHintTextColor(0x88000000.toInt())
     e.setTextColor(0xFF2B2410.toInt())
     e.textSize = 16f
@@ -140,74 +140,7 @@ private fun torch(c: Context, v: View) {
         cm.setTorchMode(id, !torchOn)
         torchOn = !torchOn
         v.background = rounded(if (torchOn) 0xFFE8A200.toInt() else 0x4D000000, 27f)
-    } catch (_: Exception) { Toast.makeText(c, "Tochi haipatikani sasa", Toast.LENGTH_SHORT).show() }
-}
-
-// ---------------------------------------------------------------- Maktaba ya App
-
-fun buildLibrary(h: HomeActivity): View {
-    val sc = ScrollView(h)
-    sc.isVerticalScrollBarEnabled = false
-    val col = column(h)
-    col.setPadding(18.dp, h.top + 14.dp, 18.dp, h.bottom + 24.dp)
-    sc.addView(col)
-    col.addView(searchPill(h, "Maktaba ya App"), lp(MATCH, 46.dp, b = 6.dp))
-    val groups = ArrayList<Pair<String, List<AppInfo>>>()
-    groups.add(Pair("Unazotumia zaidi", Apps.top(8)))
-    val rec = Apps.recent(12)
-    if (rec.isNotEmpty()) groups.add(Pair("Zilizowekwa karibuni", rec))
-    val order = listOf("Machembe", "Mawasiliano", "Fedha", "Kazi", "Burudani", "Picha na Video", "Michezo", "Manunuzi", "Safari", "Habari", "Zana")
-    val by = Apps.visible.groupBy { it.category }
-    for (g in order) by[g]?.let { l -> groups.add(Pair(g, l.sortedByDescending { Apps.uses[it.key] ?: 0 })) }
-
-    for (pair in groups.chunked(2)) {
-        val r = row(h)
-        r.gravity = Gravity.TOP
-        for (n in 0..1) {
-            val g = pair.getOrNull(n)
-            if (g == null) { r.addView(View(h), lp(0, 1, 1f, l = 14.dp)); continue }
-            val c = column(h)
-            c.addView(tile(h, g.first, g.second), lp(MATCH, WRAP))
-            val t = text(h, g.first, 13f, if (Prefs.darkText) 0xFF16181D.toInt() else Color.WHITE)
-            t.gravity = Gravity.CENTER
-            c.addView(t, lp(MATCH, WRAP, t = 7.dp))
-            r.addView(c, lp(0, WRAP, 1f, l = if (n == 1) 14.dp else 0))
-        }
-        col.addView(r, lp(MATCH, WRAP, t = 14.dp))
-    }
-    return sc
-}
-
-private fun tile(h: HomeActivity, name: String, apps: List<AppInfo>): View {
-    val s = Square(h)
-    val box = column(h)
-    box.background = glass(28f, 0x40)
-    box.setPadding(9.dp, 9.dp, 9.dp, 9.dp)
-    // ikoni tatu kubwa, na ya nne ni kundi la zilizobaki
-    val more = apps.size > 4
-    val big = if (more) apps.take(3) else apps
-    val px = ((h.resources.displayMetrics.widthPixels - 50.dp) / 2 - 18.dp) / 2 - 16.dp
-    for (y in 0..1) {
-        val r = row(h)
-        for (x in 0..1) {
-            val n = y * 2 + x
-            val a = big.getOrNull(n)
-            val v: View = if (a != null) {
-                val c = CellView(h, a.icon, a.label, false, px)
-                c.setOnClickListener { Apps.launch(h, a, c) }
-                c.setOnLongClickListener { h.press(c, Item(Item.APP, a.key), null); true }
-                c
-            } else if (more) {
-                val c = CellView(h, Icons.folder(apps.drop(3).map { it.key }), "Zote: $name", false, px)
-                c.setOnClickListener { h.appPanel(name, apps.map { it.key }, null) }
-                c
-            } else View(h)
-            r.addView(v, lp(0, MATCH, 1f))
-        }
-        box.addView(r, lp(MATCH, 0, 1f))
-    }
-    s.addView(box, FrameLayout.LayoutParams(MATCH, MATCH))
-    return s
+    } catch (_: Exception) { Toast.makeText(c, L("Tochi haipatikani sasa"), Toast.LENGTH_SHORT).show() }
 }
 
 // ---------------------------------------------------------------- Orodha ya app zote
@@ -218,7 +151,7 @@ fun openDrawer(h: HomeActivity) {
     layer.isClickable = true
     val col = column(h)
     col.setPadding(0, h.top + 10.dp, 0, 0)
-    val q = field(h, "Tafuta app")
+    val q = field(h, L("Tafuta app"))
     col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
     val body = FrameLayout(h)
     val grid = GridView(h)
@@ -332,7 +265,7 @@ fun openSearch(h: HomeActivity) {
     layer.setOnClickListener { h.close(layer) }
     val col = column(h)
     col.setPadding(16.dp, h.top + 10.dp, 16.dp, 0)
-    val q = field(h, "Tafuta app, watu, mtandao, hesabu")
+    val q = field(h, L("Tafuta app, watu, mtandao, hesabu"))
     col.addView(q, lp(MATCH, 48.dp))
     val sc = ScrollView(h)
     sc.isVerticalScrollBarEnabled = false
@@ -382,31 +315,31 @@ fun openSearch(h: HomeActivity) {
         out.removeAllViews()
         val t = s.trim()
         if (t == "") {
-            head("Mapendekezo")
+            head(L("Mapendekezo"))
             apps(Apps.top(8))
             return
         }
         calc(t)?.let { v ->
-            head("Hesabu")
+            head(L("Hesabu"))
             rows(listOf(Pair("$t = $v") {
                 h.getSystemService(android.content.ClipboardManager::class.java)
                     .setPrimaryClip(android.content.ClipData.newPlainText("hesabu", v.replace(",", "")))
-                h.toast("Jibu limenakiliwa")
+                h.toast(L("Jibu limenakiliwa"))
             }))
         }
         val found = find(t).take(8)
-        if (found.isNotEmpty()) { head("App"); apps(found) }
+        if (found.isNotEmpty()) { head(L("App")); apps(found) }
         val people = contacts(h, t)
         if (people.isNotEmpty()) {
-            head("Watu")
+            head(L("Watu"))
             rows(people.map { (n, num) -> Pair("$n  $num") { Apps.open(h, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", num, null))) } })
         }
-        head("Tafuta zaidi")
+        head(L("Tafuta zaidi"))
         rows(listOf(
-            Pair("Mtandaoni: $t") { web(t) },
+            Pair((if (Prefs.lang == 1) "Web: " else "Mtandaoni: ") + t) { web(t) },
             Pair("Play Store: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(t)))) },
             Pair("YouTube: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(t)))) },
-            Pair("Ramani: $t") { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(t)))) }
+            Pair((if (Prefs.lang == 1) "Maps: " else "Ramani: ") + t) { Apps.open(h, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(t)))) }
         ))
     }
     q.addTextChangedListener(watch { s -> fill(s) })
@@ -479,11 +412,11 @@ fun widgetPicker(h: HomeActivity) {
     val box = column(h)
     box.isClickable = true
     box.background = rounded(0xFF1C1E24.toInt(), 28f)
-    box.addView(text(h, "Ongeza widget", 20f, bold = true), lp(MATCH, WRAP, l = 20.dp, t = 18.dp, b = 8.dp))
+    box.addView(text(h, L("Ongeza widget"), 20f, bold = true), lp(MATCH, WRAP, l = 20.dp, t = 18.dp, b = 8.dp))
 
     val pm = h.packageManager
     val items = ArrayList<Any>()
-    items.add("Kadi za Mac Home")
+    items.add(L("Kadi za Mac Home"))
     items.addAll(InfoCard.NAMES.keys.map { Pair("card", it) })
     val um = h.getSystemService(UserManager::class.java)
     val prov = um.userProfiles.flatMap { h.awm.getInstalledProvidersForProfile(it) }
@@ -533,7 +466,7 @@ fun widgetPicker(h: HomeActivity) {
                 b.setPadding(0, 0, 0, 0)
                 b.onTap = { h.addCard(k) }
                 r.addView(b, lp(if (InfoCard.spanW(k) == 4) 170.dp else 84.dp, 84.dp))
-                r.addView(text(h, InfoCard.NAMES[k] ?: k, 16f), lp(0, WRAP, 1f, l = 14.dp))
+                r.addView(text(h, L(InfoCard.NAMES[k] ?: k), 16f), lp(0, WRAP, 1f, l = 14.dp))
                 r.setOnClickListener { _ -> h.addCard(k) }
             }
             return f

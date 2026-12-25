@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_desc">Used to lock the screen when you double tap, and to open notifications with a gesture. It does not read any text on your screen.</string>
+</resources>

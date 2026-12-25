@@ -44,7 +44,8 @@ object Prefs {
     val pack get() = s("pack", "")
     val badges get() = i("badges", 1)
     val today get() = b("today", true)
-    val library get() = b("library", true)
+    /** 0 Kiswahili, 1 English */
+    val lang get() = i("lang", 0)
     val blur get() = b("blur", true)
     val parallax get() = b("parallax", true)
     val effect get() = i("effect", 0)

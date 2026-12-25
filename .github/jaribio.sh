@@ -12,22 +12,28 @@ S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}
 echo "@@SIZE $W $H"
 at() { echo $((W*$1/100)) $((H*$2/100)); }
 adb shell input keyevent HOME
+# gusa kitu chenye maandishi fulani
+B() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml | python3 -c "
+import re,sys
+s=sys.stdin.read(); m=re.search(r'(?:text|content-desc)=\"'+re.escape(sys.argv[1])+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',s)
+print(*map(int,m.groups()) if m else '')" "$1"; }
+tapon() { set -- $(B "$1"); echo "@@CRASH bounds $*"; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
 sleep 12
-adb shell input swipe $(at 20 50) $(at 85 50) 300; shot leo-a 1
-adb shell input swipe $(at 50 80) $(at 50 30) 400; shot leo-chini 2
+for i in 1 2 3; do adb shell input swipe $(at 85 50) $(at 15 50) 300; sleep 1; done; shot mwisho-hakuna-maktaba 1
+adb shell am start -n $P/.SettingsActivity; shot mipangilio 4
+R=$(B "Ukubwa wa ikoni"); echo "@@CRASH slider $R"; set -- $R
+adb shell input swipe $(($1+($3-$1)*62/100)) $((($2+$4)/2)) $(($1+($3-$1)*28/100)) $((($2+$4)/2)) 900; shot mstari 2
+adb shell input keyevent HOME; shot home-ndogo 4
+adb shell am start -n $P/.SettingsActivity; sleep 3
+tapon "Kiswahili  ›"; shot chagua-lugha 2
+tapon English; shot settings-en 3
+adb shell input swipe $(at 50 80) $(at 50 20) 400; shot settings-en2 2
+adb shell input keyevent HOME; sleep 3
+adb shell input swipe $(at 20 50) $(at 85 50) 300; shot today-en 2
 adb shell input keyevent HOME; sleep 2
-adb shell input draganddrop $(at 14 38) $(at 38 40) 2500; shot folda-mpya 2
-adb shell input keyevent BACK; sleep 1; shot baada 1
-adb shell input tap $(at 38 38); shot folda 2
+adb shell input swipe $(at 14 38) $(at 14 38) 900; shot menu-en 2
 adb shell input keyevent BACK; sleep 1
-adb shell input swipe $(at 80 77) $(at 80 77) 900; shot hariri 2
-adb shell input tap $(at 12 8); shot widget 4
-adb shell input tap $(at 60 53); shot widget-imewekwa 5
-adb shell input keyevent BACK; sleep 1; adb shell input keyevent HOME; sleep 2
-adb shell input swipe $(at 85 50) $(at 15 50) 300; shot ukurasa-wa-pili 2
-adb shell input keyevent HOME; sleep 2
-adb shell input swipe $(at 50 65) $(at 50 25) 200; sleep 2
-adb shell input swipe $(at 50 40) $(at 50 80) 300; shot drawer-imefungwa 2
-adb shell am force-stop $P; adb shell input keyevent HOME; shot baada-ya-kuwasha 8
+adb shell input swipe $(at 80 77) $(at 80 77) 900; shot edit-en 2
+adb shell input tap $(at 12 8); shot widget-en 4
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

@@ -72,7 +72,6 @@ class HomeActivity : Activity() {
     private lateinit var editBar: LinearLayout
     private var dock: CellPage? = null
     private var todayPage: View? = null
-    private var libraryPage: View? = null
     val layers = ArrayList<View>()
     val ui = Handler(Looper.getMainLooper())
 
@@ -238,6 +237,7 @@ class HomeActivity : Activity() {
         val first = !ready
         ready = true
         seen = Prefs.version
+        buildEditBar()
         rebuild(true)
         if (first) {
             pager.jump(homeStart)
@@ -251,7 +251,6 @@ class HomeActivity : Activity() {
     fun rebuild(full: Boolean = false) {
         if (!ready) return
         val rel = pager.current - homeStart
-        val wasLib = libraryPage != null && pager.current == pager.childCount - 1
         val icon = iconPx
         val dockH = icon + 30.dp
         val dockBottom = maxOf(bottom, 6.dp) + 6.dp
@@ -271,12 +270,10 @@ class HomeActivity : Activity() {
         }
         if (full) {
             todayPage = if (Prefs.today) buildToday(this) else null
-            libraryPage = if (Prefs.library) buildLibrary(this) else null
         }
         pager.removeAllViews()
         todayPage?.let { pager.addView(it) }
         for (p in Layout.pages) pager.addView(makePage(p, dockBottom + dockH + 26.dp))
-        libraryPage?.let { pager.addView(it) }
 
         dockBox.removeAllViews()
         val d = CellPage(this, Prefs.dockMax, 1, true)
@@ -285,10 +282,7 @@ class HomeActivity : Activity() {
         dockBox.addView(d, fp(MATCH, MATCH))
         dock = d
 
-        pager.current = when {
-            wasLib -> pager.childCount - 1
-            else -> (rel + homeStart).coerceIn(0, pager.childCount - 1)
-        }
+        pager.current = (rel + homeStart).coerceIn(0, pager.childCount - 1)
         pager.requestLayout()
         if (pager.width > 0) pager.jump(pager.current)
         showBadges()
@@ -311,7 +305,7 @@ class HomeActivity : Activity() {
         val v: View = when (it.type) {
             Item.APP, Item.FOLDER -> {
                 val a = Apps[it.key]
-                val name = if (it.type == Item.FOLDER) it.title else a?.label ?: ""
+                val name = if (it.type == Item.FOLDER) L(it.title) else a?.label ?: ""
                 val c = CellView(this, if (it.type == Item.FOLDER) Icons.folder(it.apps) else a?.icon, name, label, dark = Prefs.darkText)
                 c.onMinus = { removeItem(it) }
                 c.setOnClickListener { _ ->
@@ -340,7 +334,7 @@ class HomeActivity : Activity() {
     private fun widgetView(it: Item): View {
         val info = awm.getAppWidgetInfo(it.widgetId)
         if (info == null) {
-            val t = text(this, "Widget haipatikani", 13f)
+            val t = text(this, L("Widget haipatikani"), 13f)
             t.gravity = Gravity.CENTER
             t.background = glass(22f)
             return t
@@ -365,11 +359,10 @@ class HomeActivity : Activity() {
     private fun scrolled(p: Float) {
         val hs = homeStart
         val n = Layout.pages.size
-        dots.set(n + (if (libraryPage != null) 1 else 0), p - hs)
-        // dock na vidoti hufifia kwenye "Leo" na "Maktaba"
+        dots.set(n, p - hs)
+        // dock na vidoti hufifia kwenye "Leo"
         var a = 1f
         if (todayPage != null) a = minOf(a, p.coerceIn(0f, 1f))
-        if (libraryPage != null) a = minOf(a, (hs + n - p).coerceIn(0f, 1f))
         dockBox.alpha = a
         dots.alpha = a
         dockBox.translationY = (1 - a) * 60.dp
@@ -397,6 +390,7 @@ class HomeActivity : Activity() {
     // ---------- kuhariri ----------
 
     private fun buildEditBar() {
+        editBar.removeAllViews()
         fun pill(s: String, f: () -> Unit): TextView {
             val t = text(this, s, 14f, bold = true)
             t.gravity = Gravity.CENTER
@@ -406,11 +400,11 @@ class HomeActivity : Activity() {
             return t
         }
         editBar.addView(pill("+ Widget") { widgetPicker(this) }, lp(WRAP, 36.dp))
-        editBar.addView(pill("Mandhari") { startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "themes")) }, lp(WRAP, 36.dp, l = 8.dp))
-        editBar.addView(pill("Mipangilio") { openSettings() }, lp(WRAP, 36.dp, l = 8.dp))
+        editBar.addView(pill(L("Mandhari")) { startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "themes")) }, lp(WRAP, 36.dp, l = 8.dp))
+        editBar.addView(pill(L("Mipangilio")) { openSettings() }, lp(WRAP, 36.dp, l = 8.dp))
         editBar.addView(View(this), lp(0, 1, 1f))
-        editBar.addView(pill("Tayari") { edit(false) }, lp(WRAP, 36.dp))
-        editBar.visibility = View.GONE
+        editBar.addView(pill(L("Tayari")) { edit(false) }, lp(WRAP, 36.dp))
+        editBar.visibility = if (editing) View.VISIBLE else View.GONE
     }
 
     fun edit(on: Boolean) {
@@ -436,7 +430,7 @@ class HomeActivity : Activity() {
         Layout.remove(it)
         Layout.save()
         rebuild()
-        if (it.small) toast("Imetolewa Home. App bado ipo kwenye orodha ya app zote.")
+        if (it.small) toast(L("Imetolewa Home. App bado ipo kwenye orodha ya app zote."))
     }
 
     // ---------- kubonyeza kwa muda na kuburuta ----------
@@ -604,7 +598,7 @@ class HomeActivity : Activity() {
             folder.apps.remove(it.key)
             Layout.shrink(folder)
         }
-        if (!ok) toast("Hakuna nafasi hapa")
+        if (!ok) toast(L("Hakuna nafasi hapa"))
         Layout.renumberDock()
         Layout.save()
         endDrag()
@@ -684,13 +678,13 @@ class HomeActivity : Activity() {
                 val la = getSystemService(LauncherApps::class.java)
                 val ic = try { la.getShortcutIconDrawable(s, resources.displayMetrics.densityDpi) } catch (_: Exception) { null }
                 rows.add(MenuRow((s.shortLabel ?: s.id).toString(), ic) {
-                    try { la.startShortcut(s, null, null) } catch (_: Exception) { toast("Imeshindikana kufungua") }
+                    try { la.startShortcut(s, null, null) } catch (_: Exception) { toast(L("Imeshindikana kufungua")) }
                 })
             }
         }
         if (it.type == Item.FOLDER) {
-            rows.add(MenuRow("Fungua folda") { openFolder(it) })
-            rows.add(MenuRow("Badili jina") { ask("Jina la folda", it.title) { s -> it.title = s; Layout.save(); rebuild() } })
+            rows.add(MenuRow(L("Fungua folda")) { openFolder(it) })
+            rows.add(MenuRow(L("Badili jina")) { ask(L("Jina la folda"), L(it.title)) { s -> it.title = s; Layout.save(); rebuild() } })
         }
         if (!it.small && !Prefs.locked) {
             fun size(dw: Int, dh: Int) {
@@ -701,49 +695,49 @@ class HomeActivity : Activity() {
                 if (Layout.free(page, it.x, it.y, w, h, it)) { it.w = w; it.h = h }
                 else {
                     val s = Layout.spot(page, w, h, it, it.x, it.y)
-                    if (s == null) { toast("Hakuna nafasi ya kutosha kwenye ukurasa huu"); return }
+                    if (s == null) { toast(L("Hakuna nafasi ya kutosha kwenye ukurasa huu")); return }
                     it.x = s.first; it.y = s.second; it.w = w; it.h = h
                 }
                 Layout.save()
                 rebuild()
             }
-            rows.add(MenuRow("Ongeza upana") { size(1, 0) })
-            rows.add(MenuRow("Punguza upana") { size(-1, 0) })
-            rows.add(MenuRow("Ongeza urefu") { size(0, 1) })
-            rows.add(MenuRow("Punguza urefu") { size(0, -1) })
+            rows.add(MenuRow(L("Ongeza upana")) { size(1, 0) })
+            rows.add(MenuRow(L("Punguza upana")) { size(-1, 0) })
+            rows.add(MenuRow(L("Ongeza urefu")) { size(0, 1) })
+            rows.add(MenuRow(L("Punguza urefu")) { size(0, -1) })
         }
         if (a != null) {
-            if (folder != null && !Prefs.locked) rows.add(MenuRow("Toa kwenye folda") {
+            if (folder != null && !Prefs.locked) rows.add(MenuRow(L("Toa kwenye folda")) {
                 folder.apps.remove(it.key)
                 Layout.shrink(folder)
                 Layout.add(Item(Item.APP, it.key), (pager.current - homeStart).coerceIn(0, Layout.pages.size - 1))
                 Layout.save(); closeAll(); rebuild()
             })
-            if (!Layout.has(a.key)) rows.add(MenuRow("Weka Home") {
+            if (!Layout.has(a.key)) rows.add(MenuRow(L("Weka Home")) {
                 val n = Layout.add(Item(Item.APP, a.key), (pager.current - homeStart).coerceIn(0, Layout.pages.size - 1))
                 Layout.save(); closeAll(); rebuild(); pager.snap(homeStart + n)
             })
-            rows.add(MenuRow("Badili jina") {
-                ask("Jina la app (acha wazi kurudisha la asili)", a.label) { s ->
+            rows.add(MenuRow(L("Badili jina")) {
+                ask(L("Jina la app (acha wazi kurudisha la asili)"), a.label) { s ->
                     if (s == "" || s == a.realLabel) Prefs.remove("name:" + a.key) else Prefs.put("name:" + a.key, s)
                     seen = Prefs.version; closeAll(); rebuild(true)
                 }
             })
-            rows.add(MenuRow("Ficha app") {
+            rows.add(MenuRow(L("Ficha app")) {
                 Apps.hidden.add(a.key)
                 Prefs.putSet("hidden", Apps.hidden)
-                toast("Imefichwa. Utaipata: Mipangilio, Programu zilizofichwa")
+                toast(L("Imefichwa. Utaipata: Mipangilio, Programu zilizofichwa"))
                 closeAll(); refresh()
             })
-            rows.add(MenuRow("Taarifa za app") {
+            rows.add(MenuRow(L("Taarifa za app")) {
                 try { getSystemService(LauncherApps::class.java).startAppDetailsActivity(a.comp, a.user, null, null) } catch (_: Exception) {}
             })
         }
         if (onHome && !Prefs.locked) {
-            rows.add(MenuRow("Panga skrini") { edit(true) })
-            rows.add(MenuRow(if (it.small) "Toa Home" else "Ondoa", danger = true) { removeItem(it) })
+            rows.add(MenuRow(L("Panga skrini")) { edit(true) })
+            rows.add(MenuRow(if (it.small) L("Toa Home") else L("Ondoa"), danger = true) { removeItem(it) })
         }
-        if (a != null && !a.system) rows.add(MenuRow("Futa app kwenye simu", danger = true) {
+        if (a != null && !a.system) rows.add(MenuRow(L("Futa app kwenye simu"), danger = true) {
             Apps.open(this, Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.pkg)).putExtra(Intent.EXTRA_USER, a.user))
         })
         popup(v, rows)
@@ -811,8 +805,8 @@ class HomeActivity : Activity() {
     }
 
     private fun homeMenu() = popup(dots, listOf(
-        MenuRow("Mandhari") { startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "themes")) },
-        MenuRow("Mipangilio ya Mac Home") { openSettings() }
+        MenuRow(L("Mandhari")) { startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "themes")) },
+        MenuRow(L("Mipangilio ya Mac Home")) { openSettings() }
     ))
 
     fun ripple(): android.graphics.drawable.Drawable {
@@ -831,8 +825,8 @@ class HomeActivity : Activity() {
         f.setPadding(22.dp, 8.dp, 22.dp, 0)
         f.addView(e)
         AlertDialog.Builder(this).setTitle(title).setView(f)
-            .setPositiveButton("Hifadhi") { _, _ -> ok(e.text.toString().trim()) }
-            .setNegativeButton("Ghairi", null).show()
+            .setPositiveButton(L("Hifadhi")) { _, _ -> ok(e.text.toString().trim()) }
+            .setNegativeButton(L("Ghairi"), null).show()
     }
 
     // ---------- tabaka za juu ----------
@@ -874,7 +868,7 @@ class HomeActivity : Activity() {
         when (n) {
             1 -> openDrawer(this)
             2 -> openSearch(this)
-            3 -> if (!LockService.notifications(this)) toast("Simu haijaruhusu kufungua arifa")
+            3 -> if (!LockService.notifications(this)) toast(L("Simu haijaruhusu kufungua arifa"))
             4 -> lock()
             5 -> openSettings()
             6 -> pager.snap(0)
@@ -883,16 +877,16 @@ class HomeActivity : Activity() {
 
     fun lock() {
         if (LockService.lock()) return
-        if (Build.VERSION.SDK_INT < 28) { toast("Kufunga skrini kunahitaji Android 9 au zaidi"); return }
-        AlertDialog.Builder(this).setTitle("Kufunga skrini")
-            .setMessage("Ili Mac Home ifunge skrini, washa \"Mac Home: funga skrini\" kwenye Accessibility. Haisomi chochote kwenye skrini yako.")
-            .setPositiveButton("Fungua") { _, _ -> Apps.open(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            .setNegativeButton("Sio sasa", null).show()
+        if (Build.VERSION.SDK_INT < 28) { toast(L("Kufunga skrini kunahitaji Android 9 au zaidi")); return }
+        AlertDialog.Builder(this).setTitle(L("Kufunga skrini"))
+            .setMessage(L("Ili Mac Home ifunge skrini, washa \"Mac Home Lock\" kwenye Accessibility. Haisomi chochote kwenye skrini yako."))
+            .setPositiveButton(L("Fungua")) { _, _ -> Apps.open(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNegativeButton(L("Sio sasa"), null).show()
     }
 
     // ---------- folda ----------
 
-    fun openFolder(f: Item) = appPanel(f.title.ifEmpty { "Folda" }, f.apps.toList(), f)
+    fun openFolder(f: Item) = appPanel(L(f.title).ifEmpty { L("Folda") }, f.apps.toList(), f)
 
     fun appPanel(title: String, keys: List<String>, folder: Item?) {
         val layer = FrameLayout(this)
@@ -972,7 +966,7 @@ class HomeActivity : Activity() {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, p.provider)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, p.profile), BIND)
-        } catch (_: Exception) { host.deleteAppWidgetId(id); toast("Simu haijaruhusu widget hii") }
+        } catch (_: Exception) { host.deleteAppWidgetId(id); toast(L("Simu haijaruhusu widget hii")) }
     }
 
     private fun configure(id: Int) {
@@ -1009,10 +1003,10 @@ class HomeActivity : Activity() {
     fun isDefault(): Boolean = isDefaultHome(this)
 
     private fun welcome() {
-        AlertDialog.Builder(this).setTitle("Karibu Mac Home")
-            .setMessage("Ifanye kuwa skrini kuu ya simu yako? Unaweza kurudi kwenye ya zamani wakati wowote kwenye mipangilio ya simu.")
-            .setPositiveButton("Ndiyo") { _, _ -> askDefault(this) }
-            .setNegativeButton("Baadaye", null).show()
+        AlertDialog.Builder(this).setTitle(L("Karibu Mac Home"))
+            .setMessage(L("Ifanye kuwa skrini kuu ya simu yako? Unaweza kurudi kwenye ya zamani wakati wowote kwenye mipangilio ya simu."))
+            .setPositiveButton(L("Ndiyo")) { _, _ -> askDefault(this) }
+            .setNegativeButton(L("Baadaye"), null).show()
     }
 
     companion object {

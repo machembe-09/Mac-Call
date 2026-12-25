@@ -75,7 +75,7 @@ class SettingsActivity : Activity() {
 
     private fun title(s: String) {
         if (page != "main") {
-            val t = text(this, "‹ Rudi", 17f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt())
+            val t = text(this, L("‹ Rudi"), 17f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt())
             t.setPadding(0, 6.dp, 20.dp, 6.dp)
             @Suppress("DEPRECATION")
             t.setOnClickListener { onBackPressed() }
@@ -138,8 +138,42 @@ class SettingsActivity : Activity() {
                 if (icons) Prefs.iconVersion++
                 d.dismiss()
                 draw()
-            }.setNegativeButton("Ghairi", null).show()
+            }.setNegativeButton(L("Ghairi"), null).show()
         }
+    }
+
+    /** Mstari wa kuteleza wa ukubwa wa ikoni, 40% hadi 130%, na mfano unaobadilika papo hapo. */
+    private fun sizeSlider() {
+        val low = 40
+        val box = column(this)
+        box.setPadding(16.dp, 14.dp, 16.dp, 14.dp)
+        val show = row(this)
+        show.gravity = Gravity.CENTER
+        val icons = Apps.top(4).map { a -> ImageView(this).also { it.setImageBitmap(a.icon) } }
+        for (i in icons) show.addView(i, lp(iconPx, iconPx, l = 8.dp, r = 8.dp))
+        box.addView(show, lp(MATCH, 82.dp))
+        val line = row(this)
+        val bar = SeekBar(this)
+        bar.max = 90
+        bar.progress = Prefs.iconPct - low
+        bar.contentDescription = L("Ukubwa wa ikoni")
+        val num = text(this, "${Prefs.iconPct}%", 17f, ink, true)
+        num.gravity = Gravity.RIGHT
+        line.addView(bar, lp(0, 48.dp, 1f))
+        line.addView(num, lp(58.dp, WRAP))
+        box.addView(line, lp(MATCH, WRAP))
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
+                val pct = p + low
+                num.text = "$pct%"
+                val px = (60.dp * pct / 100f).toInt()
+                for (i in icons) i.layoutParams = lp(px, px, l = 8.dp, r = 8.dp)
+                if (user) Prefs.put("iconPct", pct)
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+        group!!.addView(box, lp(MATCH, WRAP))
     }
 
     private fun nav(name: String, sub: String?, f: () -> Unit) = line(name, sub, text(this, "›", 20f, dim), f)
@@ -161,99 +195,104 @@ class SettingsActivity : Activity() {
         title("Mac Home")
         if (!isDefaultHome(this)) {
             section("")
-            nav("Fanya Mac Home iwe skrini kuu", "Bado simu inatumia launcher nyingine") { askDefault(this) }
+            nav(L("Fanya Mac Home iwe skrini kuu"), L("Bado simu inatumia launcher nyingine")) { askDefault(this) }
         }
-        section("Mwonekano")
-        nav("Mandhari", "Picha ya nyuma, rangi na ikoni kwa mguso mmoja") { go("themes") }
-        choice("Umbo la ikoni", "shape", 0, listOf("Squircle", "Duara", "Mraba wenye kona", "Asili ya app"), icons = true)
-        choice("Rangi ya ikoni", "iconStyle", 0, listOf("Kawaida", "Rangi ya mandhari", "Nyeusi na nyeupe"), icons = true)
+        section("Lugha / Language")
+        choice("Lugha / Language", "lang", 0, listOf("Kiswahili", "English"))
+
+        section(L("Ukubwa wa ikoni"), L("Telezesha kupunguza au kuongeza"))
+        sizeSlider()
+
+        section(L("Mwonekano"))
+        nav(L("Mandhari"), L("Picha ya nyuma, rangi na ikoni kwa mguso mmoja")) { go("themes") }
+        choice(L("Umbo la ikoni"), "shape", 0, listOf("Squircle", L("Duara"), L("Mraba wenye kona"), L("Asili ya app")), icons = true)
+        choice(L("Rangi ya ikoni"), "iconStyle", 0, listOf(L("Kawaida"), L("Rangi ya mandhari"), L("Nyeusi na nyeupe")), icons = true)
         val packs = IconPack.list(this)
-        val now = packs.firstOrNull { it.first == Prefs.pack }?.second ?: "Hakuna"
-        line("Icon pack", if (packs.isEmpty()) "Hakuna iliyowekwa kwenye simu. Zile za Nova hufanya kazi hapa." else null, text(this, "$now  ›", 15f, dim)) {
-            val names = listOf("Hakuna") + packs.map { it.second }
+        val now = packs.firstOrNull { it.first == Prefs.pack }?.second ?: L("Hakuna")
+        line("Icon pack", if (packs.isEmpty()) L("Hakuna iliyowekwa kwenye simu. Zile za Nova hufanya kazi hapa.") else null, text(this, "$now  ›", 15f, dim)) {
+            val names = listOf(L("Hakuna")) + packs.map { it.second }
             AlertDialog.Builder(this).setTitle("Icon pack").setItems(names.toTypedArray()) { _, n ->
                 Prefs.put("pack", if (n == 0) "" else packs[n - 1].first)
                 Prefs.iconVersion++
                 draw()
             }.show()
         }
-        choice("Ukubwa wa ikoni", "iconPct", 100, listOf("Ndogo", "Kawaida", "Kubwa", "Kubwa zaidi"), listOf(86, 100, 112, 125))
-        toggle("Maandishi meusi", "darkText", false, "Kwa picha ya nyuma yenye mwanga")
-        toggle("Ukungu wa kioo", "blur", true, "Android 12 au zaidi")
+        toggle(L("Maandishi meusi"), "darkText", false, L("Kwa picha ya nyuma yenye mwanga"))
+        toggle(L("Ukungu wa kioo"), "blur", true, L("Android 12 au zaidi"))
 
-        section("Skrini ya Home")
-        choice("Safu za kulala", "cols", 4, nums(3..6).map { "$it" }, nums(3..6))
-        choice("Safu za kusimama", "rows", 6, nums(4..8).map { "$it" }, nums(4..8))
-        toggle("Majina ya app", "labels", true)
-        choice("Mwondoko wa kurasa", "effect", 0, listOf("Kawaida", "Mchemraba", "Kufifia", "Kupungua", "Kina"))
-        toggle("Picha ya nyuma isogee na kurasa", "parallax", true)
-        toggle("Ukurasa wa Leo", "today", true, "Kushoto kabisa: saa, vidhibiti, kumbukumbu")
-        toggle("Maktaba ya App", "library", true, "Kulia kabisa: app kwa makundi")
-        toggle("Weka app mpya Home", "autoAdd", true)
-        toggle("Funga mpangilio", "locked", false, "Ikoni hazitahamishika")
+        section(L("Skrini ya Home"))
+        choice(L("Ikoni kwa upana"), "cols", 4, nums(3..6).map { "$it" }, nums(3..6))
+        choice(L("Ikoni kwa urefu"), "rows", 6, nums(4..8).map { "$it" }, nums(4..8))
+        toggle(L("Majina ya app"), "labels", true)
+        choice(L("Mwondoko wa kurasa"), "effect", 0, listOf(L("Kawaida"), L("Mchemraba"), L("Kufifia"), L("Kupungua"), L("Kina")))
+        toggle(L("Picha ya nyuma isogee na kurasa"), "parallax", true)
+        toggle(L("Ukurasa wa Leo"), "today", true, L("Kushoto kabisa: saa, vidhibiti, kumbukumbu"))
+        toggle(L("Weka app mpya Home"), "autoAdd", true)
+        toggle(L("Funga mpangilio"), "locked", false, L("Ikoni hazitahamishika"))
 
         section("Dock")
-        choice("Idadi ya app", "dockMax", 4, nums(3..6).map { "$it" }, nums(3..6))
-        toggle("Kioo cha nyuma", "dockGlass", true)
+        choice(L("Idadi ya app"), "dockMax", 4, nums(3..6).map { "$it" }, nums(3..6))
+        toggle(L("Kioo cha nyuma"), "dockGlass", true)
 
-        section("Orodha ya app zote")
-        choice("Safu", "drawerCols", 4, nums(3..6).map { "$it" }, nums(3..6))
-        toggle("Majina ya app", "drawerLabels", true)
+        section(L("Orodha ya app zote"))
+        choice(L("Ikoni kwa upana"), "drawerCols", 4, nums(3..6).map { "$it" }, nums(3..6))
+        toggle(L("Majina ya app"), "drawerLabels", true)
 
-        val acts = listOf("Hakuna", "App zote", "Tafuta", "Arifa", "Funga skrini", "Mipangilio", "Ukurasa wa Leo")
-        section("Ishara")
-        choice("Telezesha juu", "gUp", 1, acts)
-        choice("Telezesha chini", "gDown", 2, acts)
-        choice("Gusa mara mbili", "gDouble", 4, acts)
-        line("Ruhusa ya kufunga skrini", if (LockService.on) "Imewashwa" else "Washa \"Mac Home: funga skrini\" kwenye Accessibility", null) {
+        val acts = listOf(L("Hakuna"), L("App zote"), L("Tafuta"), L("Arifa"), L("Funga skrini"), L("Mipangilio"), L("Ukurasa wa Leo"))
+        section(L("Ishara"))
+        choice(L("Telezesha juu"), "gUp", 1, acts)
+        choice(L("Telezesha chini"), "gDown", 2, acts)
+        choice(L("Gusa mara mbili"), "gDouble", 4, acts)
+        line(L("Ruhusa ya kufunga skrini"), if (LockService.on) L("Imewashwa") else L("Washa \"Mac Home Lock\" kwenye Accessibility"), null) {
             Apps.open(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
-        section("Namba za arifa", "Mac Home huhesabu arifa tu. Haihifadhi wala kutuma ujumbe wako popote.")
-        choice("Aina", "badges", 1, listOf("Zima", "Namba", "Kidoti"))
+        section(L("Namba za arifa"), L("Mac Home huhesabu arifa tu. Haihifadhi wala kutuma ujumbe wako popote."))
+        choice(L("Aina"), "badges", 1, listOf(L("Zima"), L("Namba"), L("Kidoti")))
         val allowed = (Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: "")
             .contains(ComponentName(this, BadgeService::class.java).flattenToString())
-        line("Ruhusa ya arifa", if (allowed) "Imewashwa" else "Gusa kuwasha, vinginevyo namba hazitaonekana", null) {
+        line(L("Ruhusa ya arifa"), if (allowed) L("Imewashwa") else L("Gusa kuwasha, vinginevyo namba hazitaonekana"), null) {
             Apps.open(this, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
-        section("Tafuta")
-        toggle("Tafuta watu kwenye contacts", "contacts", false, "Kugusa jina hufungua app ya simu") { on ->
+        section(L("Tafuta"))
+        toggle(L("Tafuta watu kwenye contacts"), "contacts", false, L("Kugusa jina hufungua app ya simu")) { on ->
             if (on && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 5)
                 false
             } else true
         }
 
-        section("Faragha")
-        nav("Programu zilizofichwa", "${Prefs.set("hidden").size} zimefichwa. Hufunguliwa kwa alama ya kidole au PIN ya simu") { unlock() }
+        section(L("Faragha"))
+        nav(L("Programu zilizofichwa"), Prefs.set("hidden").size.let { n ->
+            if (Prefs.lang == 1) "$n hidden. Opens with your fingerprint or phone PIN" else "$n zimefichwa. Hufunguliwa kwa alama ya kidole au PIN ya simu" }) { unlock() }
 
-        section("Hifadhi nakala", "Widget za Android hazihami na nakala. Utaziongeza upya kwenye simu nyingine.")
-        nav("Hifadhi mipangilio", "Mpangilio wa ikoni, folda na mipangilio yote") {
+        section(L("Hifadhi nakala"), L("Widget za Android hazihami na nakala. Utaziongeza upya kwenye simu nyingine."))
+        nav(L("Hifadhi mipangilio"), L("Mpangilio wa ikoni, folda na mipangilio yote")) {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/json").putExtra(Intent.EXTRA_TITLE, "Mac-Home-nakala.json"), SAVE)
         }
-        nav("Rudisha mipangilio", null) {
+        nav(L("Rudisha mipangilio"), null) {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), LOAD)
         }
-        nav("Panga Home upya", "Hurudisha mpangilio wa mwanzo") {
-            AlertDialog.Builder(this).setTitle("Panga upya?")
-                .setMessage("Folda, kurasa na widget ulizopanga zitaondolewa. App zenyewe hazitafutwa.")
-                .setPositiveButton("Panga upya") { _, _ -> Prefs.put("layout", ""); toast("Rudi Home kuona mpangilio mpya") }
-                .setNegativeButton("Ghairi", null).show()
+        nav(L("Panga Home upya"), L("Hurudisha mpangilio wa mwanzo")) {
+            AlertDialog.Builder(this).setTitle(L("Panga upya?"))
+                .setMessage(L("Folda, kurasa na widget ulizopanga zitaondolewa. App zenyewe hazitafutwa."))
+                .setPositiveButton(L("Panga upya")) { _, _ -> Prefs.put("layout", ""); toast(L("Rudi Home kuona mpangilio mpya")) }
+                .setNegativeButton(L("Ghairi"), null).show()
         }
 
-        section("Kuhusu")
-        nav("Badili launcher", null) { Apps.open(this, Intent(Settings.ACTION_HOME_SETTINGS)) }
+        section(L("Kuhusu"))
+        nav(L("Badili launcher"), null) { Apps.open(this, Intent(Settings.ACTION_HOME_SETTINGS)) }
         val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
-        line("Toleo", null, text(this, v ?: "", 15f, dim), null)
+        line(L("Toleo"), null, text(this, v ?: "", 15f, dim), null)
     }
 
     private fun themes() {
-        title("Mandhari")
-        col.addView(text(this, "Kugusa mandhari kutabadili picha ya nyuma ya simu yako.", 14f, dim))
+        title(L("Mandhari"))
+        col.addView(text(this, L("Kugusa mandhari kutabadili picha ya nyuma ya simu yako."), 14f, dim))
         val w = resources.displayMetrics.widthPixels
         val tw = (w - 32.dp - 2 * 12.dp) / 3
         val th = tw * 2
@@ -274,10 +313,10 @@ class SettingsActivity : Activity() {
                 f.addView(dock, fp(MATCH, 26.dp, Gravity.BOTTOM, 7.dp, 0, 7.dp, 8.dp))
                 f.background = rounded(card, 20f)
                 f.clipToOutline = true
-                f.contentDescription = "Mandhari ${t.name}"
+                f.contentDescription = L("Mandhari") + " " + L(t.name)
                 f.setOnClickListener { apply(t) }
                 c.addView(f, lp(tw, th))
-                val n = text(this, t.name, 14f, ink, Prefs.s("look", "") == t.name)
+                val n = text(this, L(t.name), 14f, ink, Prefs.s("look", "") == t.name)
                 n.gravity = Gravity.CENTER
                 c.addView(n, lp(MATCH, WRAP, t = 6.dp))
                 l.addView(c, lp(tw, WRAP, l = left))
@@ -285,13 +324,13 @@ class SettingsActivity : Activity() {
             col.addView(l, lp(MATCH, WRAP, t = 16.dp))
         }
         section("")
-        nav("Tumia picha yangu", "Fungua kichagua picha cha simu") {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Chagua picha ya nyuma"))
+        nav(L("Tumia picha yangu"), L("Fungua kichagua picha cha simu")) {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), L("Chagua picha ya nyuma")))
         }
     }
 
     private fun apply(t: Look) {
-        toast("Inaweka mandhari ya ${t.name}...")
+        toast((if (Prefs.lang == 1) "Applying theme: " else "Inaweka mandhari: ") + L(t.name))
         val m = resources.displayMetrics
         val w = m.widthPixels
         val h = maxOf(m.heightPixels, w * 2)
@@ -308,8 +347,8 @@ class SettingsActivity : Activity() {
                     Prefs.put("darkText", t.name == "Mawingu")
                     Prefs.iconVersion++
                     if (!isDestroyed) draw()
-                    toast("Tayari. Rudi Home uone.")
-                } else toast("Simu imekataa kubadili picha ya nyuma")
+                    toast(L("Tayari. Rudi Home uone."))
+                } else toast(L("Simu imekataa kubadili picha ya nyuma"))
             }
         }
     }
@@ -318,21 +357,21 @@ class SettingsActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun unlock() {
-        val i = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent("Programu zilizofichwa", "Thibitisha ni wewe")
+        val i = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(L("Programu zilizofichwa"), L("Thibitisha ni wewe"))
         if (i == null) {
-            toast("Simu haina PIN, kwa hiyo sehemu hii haijafungwa")
+            toast(L("Simu haina PIN, kwa hiyo sehemu hii haijafungwa"))
             go("hidden")
         } else startActivityForResult(i, UNLOCK)
     }
 
     private fun hidden() {
-        title("Zilizofichwa")
+        title(L("Zilizofichwa"))
         val h = Prefs.set("hidden")
         val l = Apps.all.filter { it.key in h }
-        section("", if (l.isEmpty()) null else "Gusa app kuifungua. Gusa \"Onyesha\" kuirudisha.")
-        if (l.isEmpty()) line("Hakuna app iliyofichwa", "Kuficha: bonyeza ikoni kwa muda, kisha \"Ficha app\"", null, null)
+        section("", if (l.isEmpty()) null else L("Gusa app kuifungua. Gusa \"Onyesha\" kuirudisha."))
+        if (l.isEmpty()) line(L("Hakuna app iliyofichwa"), L("Kuficha: bonyeza ikoni kwa muda, kisha \"Ficha app\""), null, null)
         for (a in l) {
-            val b = text(this, "Onyesha", 15f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt(), true)
+            val b = text(this, L("Onyesha"), 15f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt(), true)
             b.setPadding(10.dp, 10.dp, 4.dp, 10.dp)
             b.setOnClickListener {
                 h.remove(a.key)
@@ -361,21 +400,21 @@ class SettingsActivity : Activity() {
         try {
             if (rq == SAVE) {
                 contentResolver.openOutputStream(u, "wt")!!.use { it.write(Prefs.export().toByteArray()) }
-                toast("Nakala imehifadhiwa")
+                toast(L("Nakala imehifadhiwa"))
             } else if (rq == LOAD) {
                 val s = contentResolver.openInputStream(u)!!.use { it.readBytes().toString(Charsets.UTF_8) }
                 Prefs.restore(s)
-                toast("Mipangilio imerudishwa")
+                toast(L("Mipangilio imerudishwa"))
                 draw()
             }
         } catch (_: Exception) {
-            toast(if (rq == LOAD) "Faili hili si nakala ya Mac Home" else "Imeshindikana kuhifadhi")
+            toast(if (rq == LOAD) L("Faili hili si nakala ya Mac Home") else L("Imeshindikana kuhifadhi"))
         }
     }
 
     override fun onRequestPermissionsResult(rq: Int, p: Array<out String>, g: IntArray) {
         if (rq == 5 && g.firstOrNull() == PackageManager.PERMISSION_GRANTED) { Prefs.put("contacts", true); draw() }
-        else if (rq == 5) toast("Ruhusa ya contacts haijatolewa")
+        else if (rq == 5) toast(L("Ruhusa ya contacts haijatolewa"))
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

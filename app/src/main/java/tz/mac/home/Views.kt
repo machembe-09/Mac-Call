@@ -471,8 +471,12 @@ class Dots(c: Context) : View(c) {
     }
 }
 
-val MONTHS = arrayOf("Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba")
-val DAYS = arrayOf("Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi")
+private val MONTHS_SW = arrayOf("Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba")
+private val MONTHS_EN = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+private val DAYS_SW = arrayOf("Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi")
+private val DAYS_EN = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+val MONTHS get() = if (Prefs.lang == 1) MONTHS_EN else MONTHS_SW
+val DAYS get() = if (Prefs.lang == 1) DAYS_EN else DAYS_SW
 
 fun clockText(c: Context): String {
     val n = Calendar.getInstance()
@@ -483,10 +487,10 @@ fun clockText(c: Context): String {
 }
 
 fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 4..11 -> "Habari za asubuhi"
-    in 12..15 -> "Habari za mchana"
-    in 16..18 -> "Habari za jioni"
-    else -> "Habari za usiku"
+    in 4..11 -> L("Habari za asubuhi")
+    in 12..15 -> L("Habari za mchana")
+    in 16..18 -> L("Habari za jioni")
+    else -> L("Habari za usiku")
 }
 
 /** Kadi za Mac Home: clock, cal, date, battery, digital. */
@@ -499,7 +503,7 @@ class InfoCard(c: Context, val kind: String) : View(c) {
     private val red = 0xFFD7232A.toInt()
     private val ink = 0xFF16181D.toInt()
 
-    init { contentDescription = NAMES[kind] }
+    init { contentDescription = L(NAMES[kind] ?: "") }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); live.add(this) }
     override fun onDetachedFromWindow() { live.remove(this); super.onDetachedFromWindow() }
@@ -542,7 +546,7 @@ class InfoCard(c: Context, val kind: String) : View(c) {
                 val days = now.getActualMaximum(Calendar.DAY_OF_MONTH)
                 val weeks = (off + days + 6) / 7
                 val rh = (h - 36 * u) / weeks
-                val heads = arrayOf("J", "J", "J", "A", "I", "J", "J")
+                val heads = if (Prefs.lang == 1) arrayOf("M", "T", "W", "T", "F", "S", "S") else arrayOf("J", "J", "J", "A", "I", "J", "J")
                 for (n in 0 until 7) t(c, heads[n], 8 * u + cw * (n + .5f), 29 * u, 7 * u, 0xFF8A8F99.toInt(), med, Paint.Align.CENTER)
                 for (d in 1..days) {
                     val i = off + d - 1
@@ -573,7 +577,7 @@ class InfoCard(c: Context, val kind: String) : View(c) {
                 p.color = if (pct <= 20 && !plug) red else 0xFF34C46A.toInt()
                 c.drawArc(o, -90f, 3.6f * pct, false, p)
                 t(c, "$pct%", w / 2, h / 2 + 5 * u, 18 * u, Color.WHITE, med, Paint.Align.CENTER)
-                t(c, if (plug) "Inachaji" else "Betri", w / 2, h / 2 + 16 * u, 8 * u, 0xFFB5BAC4.toInt(), reg, Paint.Align.CENTER)
+                t(c, if (plug) L("Inachaji") else L("Betri"), w / 2, h / 2 + 16 * u, 8 * u, 0xFFB5BAC4.toInt(), reg, Paint.Align.CENTER)
             }
             else -> {
                 p.style = Paint.Style.FILL

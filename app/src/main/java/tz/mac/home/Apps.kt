@@ -125,7 +125,7 @@ object Apps {
             uses[a.key] = (uses[a.key] ?: 0) + 1
             saveUses()
         } catch (_: Exception) {
-            Toast.makeText(c, "Imeshindikana kufungua ${a.label}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(c, L("Imeshindikana kufungua") + ": " + a.label, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -146,7 +146,6 @@ object Apps {
     }
 
     fun top(n: Int): List<AppInfo> = visible.sortedByDescending { uses[it.key] ?: 0 }.take(n)
-    fun recent(n: Int): List<AppInfo> = visible.filter { !it.system }.sortedByDescending { it.installed }.take(n)
 
     private fun String.any(vararg w: String) = w.any { this.contains(it) }
 
@@ -221,9 +220,9 @@ object Apps {
         try {
             c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(c, "Hakuna app ya kufungua hii", Toast.LENGTH_SHORT).show()
+            Toast.makeText(c, L("Hakuna app ya kufungua hii"), Toast.LENGTH_SHORT).show()
         } catch (_: SecurityException) {
-            Toast.makeText(c, "Simu haijaruhusu kufungua hii", Toast.LENGTH_SHORT).show()
+            Toast.makeText(c, L("Simu haijaruhusu kufungua hii"), Toast.LENGTH_SHORT).show()
         }
     }
 }
