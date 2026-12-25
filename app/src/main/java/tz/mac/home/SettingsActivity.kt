@@ -50,7 +50,8 @@ class SettingsActivity : Activity() {
             @Suppress("DEPRECATION") val t = i.systemWindowInsetTop
             @Suppress("DEPRECATION") val bt = i.systemWindowInsetBottom
             top = t; bottom = bt
-            col.setPadding(16.dp, top + 14.dp, 16.dp, bottom + 30.dp)
+            scroll.setPadding(0, top, 0, 0)
+            col.setPadding(16.dp, 14.dp, 16.dp, bottom + 30.dp)
             i
         }
         if (Apps.loaded) draw() else Apps.load(this) { if (!isDestroyed) draw() }
@@ -149,9 +150,10 @@ class SettingsActivity : Activity() {
         box.setPadding(16.dp, 14.dp, 16.dp, 14.dp)
         val show = row(this)
         show.gravity = Gravity.CENTER
-        val icons = Apps.top(4).map { a -> ImageView(this).also { it.setImageBitmap(a.icon) } }
+        val icons = Apps.top(3).map { a -> ImageView(this).also { it.setImageBitmap(a.icon) } }
         for (i in icons) show.addView(i, lp(iconPx, iconPx, l = 8.dp, r = 8.dp))
-        box.addView(show, lp(MATCH, 82.dp))
+        show.background = rounded(Prefs.accent, 16f)
+        box.addView(show, lp(MATCH, 96.dp))
         val line = row(this)
         val bar = SeekBar(this)
         bar.max = 90

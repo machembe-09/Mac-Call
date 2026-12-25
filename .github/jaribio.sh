@@ -21,19 +21,17 @@ tapon() { set -- $(B "$1"); echo "@@CRASH bounds $*"; adb shell input tap $((($1
 sleep 12
 for i in 1 2 3; do adb shell input swipe $(at 85 50) $(at 15 50) 300; sleep 1; done; shot mwisho-hakuna-maktaba 1
 adb shell am start -n $P/.SettingsActivity; shot mipangilio 4
-R=$(B "Ukubwa wa ikoni"); echo "@@CRASH slider $R"; set -- $R
-adb shell input swipe $(($1+($3-$1)*62/100)) $((($2+$4)/2)) $(($1+($3-$1)*28/100)) $((($2+$4)/2)) 900; shot mstari 2
+Y=$(adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml | grep -o 'class="android.widget.SeekBar"[^>]*' | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ')
+echo "@@CRASH slider $Y"; set -- $Y
+M=$((($2+$4)/2)); X=$(($1+($3-$1)*65/100))
+adb shell input swipe $X $M $(($1+($3-$1)*30/100)) $M 900; shot ndogo 2
 adb shell input keyevent HOME; shot home-ndogo 4
 adb shell am start -n $P/.SettingsActivity; sleep 3
-tapon "Kiswahili  ›"; shot chagua-lugha 2
-tapon English; shot settings-en 3
-adb shell input swipe $(at 50 80) $(at 50 20) 400; shot settings-en2 2
-adb shell input keyevent HOME; sleep 3
-adb shell input swipe $(at 20 50) $(at 85 50) 300; shot today-en 2
-adb shell input keyevent HOME; sleep 2
-adb shell input swipe $(at 14 38) $(at 14 38) 900; shot menu-en 2
+adb shell input swipe $(($1+($3-$1)*32/100)) $M $(($1+($3-$1)*99/100)) $M 900; shot kubwa 2
+adb shell input keyevent HOME; shot home-kubwa 4
+adb shell input swipe $(at 50 65) $(at 50 25) 200; shot drawer-kubwa 2
 adb shell input keyevent BACK; sleep 1
-adb shell input swipe $(at 80 77) $(at 80 77) 900; shot edit-en 2
-adb shell input tap $(at 12 8); shot widget-en 4
+adb shell am start -n $P/.SettingsActivity; sleep 2
+adb shell input swipe $(at 50 80) $(at 50 20) 400; shot settings-chini 2
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'
