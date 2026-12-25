@@ -22,26 +22,25 @@ print(*map(int,m.groups()) if m else '')" "$1"; }
 tapon() { set -- $(B "$1"); echo "@@CRASH bounds $*"; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); }
 sleep 12
 F=/data/data/$P/shared_prefs/mac_home.xml
-setp() { adb shell am force-stop $P; adb exec-out cat $F > p.xml; python3 .github/prefs.py p.xml "$@"; adb push p.xml /data/local/tmp/p.xml >/dev/null; adb shell "cat /data/local/tmp/p.xml > $F"; }
+setp() { adb shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity >/dev/null; adb shell input keyevent HOME; sleep 1; adb shell am force-stop $P; sleep 1; adb exec-out cat $F > p.xml; python3 .github/prefs.py p.xml "$@"; adb push p.xml /data/local/tmp/p.xml >/dev/null; adb shell "cat /data/local/tmp/p.xml > $F"; adb shell cmd package set-home-activity $P/.HomeActivity >/dev/null; }
 home_() { adb shell input keyevent HOME; sleep "${1:-5}"; }
 page() { adb shell am start -S -n $P/.SettingsActivity --es page "$1" >/dev/null; shot "$1" 3; for i in $(seq 1 ${2:-0}); do adb shell input swipe $(at 50 85) $(at 50 40) 300; shot "$1-$i" 1; done; }
 adb shell am start -S -n $P/.SettingsActivity >/dev/null; shot kuu 3
-page home 2; page dock 1; page list 3; page folders 1; page look 2; page gestures 1; page leo; page search; page badges; page backup
-setp dockPct=70 dockLabels=true dockRadius=12 dockAlpha=60 iconPct=110 homeSearch=1 dots=1 homeText=14 widgetRadius=4
-home_; shot home-search-juu 1
-setp homeSearch=2 homeShadow=true drawerStyle=1 drawerPct=80 drawerColor=2 drawerDark=95 drawerTop=true drawerTabs=true
+page folders
+setp homeSearch=2 homeShadow=true dots=1 drawerStyle=1 drawerPct=80 drawerColor=2 drawerDark=95 drawerTop=true drawerTabs=true
 home_; shot home-search-chini 1
-adb shell input swipe $(at 50 60) $(at 50 25) 200; shot orodha-nyeupe 3
+adb shell input swipe $(at 50 50) $(at 50 15) 200; shot orodha-nyeupe 3
+tapon Kazi; shot kichupo-kazi 2
 setp homeSearch=0 drawerStyle=2 drawerColor=1 drawerDark=80 drawerBar=2 drawerFolders=true drawerTop=false drawerRows=4 drawerTabs=false
-home_; adb shell input swipe $(at 50 60) $(at 50 25) 200; shot kurasa-pembeni 3
-adb shell input tap $(at 15 13); shot folda-ndani 2
-setp drawerStyle=0 folderScroll=1 folderCols=4 folderMatch=false folderPct=70 folderFull=1 dropTargets=true dockOn=false folderIcon=1
-home_; adb shell input draganddrop $(at 14 40) $(at 38 42) 2500; sleep 1; adb shell input keyevent BACK; sleep 1; shot bila-dock 1
-adb shell input tap $(at 38 40); shot folda-nzima 2; adb shell input keyevent BACK; sleep 1
-adb shell input draganddrop $(at 62 40) $(at 15 5) 2500; shot undo 1
-tapon "Rudisha"; adb shell input keyevent BACK; shot undo-baada 1
-setp rotate=true dockOn=true statusBar=false; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; home_ 6; shot landscape 1
+home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; shot kurasa-pembeni 3
+adb shell input tap $(at 15 13); shot folda-ndani 2; adb shell input keyevent BACK; sleep 1
+adb shell input swipe $(at 85 50) $(at 15 50) 300; shot kurasa-ya-pili 2
+tapon "Tafuta app"; shot tafuta-chini 3
+setp gDouble=7 "gDoubleApp=com.android.settings/com.android.settings.Settings#0" folderFull=0 folderScroll=1 folderCols=2 folderIcon=2 dockMax=6 dockMatch=true cols=5
+home_; adb shell input draganddrop $(at 10 44) $(at 30 45) 2500; adb shell input keyevent BACK; shot gridi-5 2
+adb shell input swipe $(at 85 77) $(at 85 77) 30; sleep 0.05; shot baada-gusa 1
+setp rotate=true; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; home_ 6; shot landscape 1
 adb shell settings put system user_rotation 0; sleep 3; shot rudi-wima 1
-adb shell input swipe $(at 20 50) $(at 85 50) 300; shot leo-mpya 2
+setp statusBar=false navClear=false noAnim=true; home_; shot bila-bar 1
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

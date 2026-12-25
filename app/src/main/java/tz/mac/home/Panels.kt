@@ -216,7 +216,17 @@ fun openDrawer(h: HomeActivity) {
     val col = column(h)
     col.setPadding(0, h.top + 10.dp, 0, 0)
     val q = field(h, L("Tafuta app"))
-    if (light) { q.setTextColor(ink); q.setHintTextColor(0x99000000.toInt()); q.background = rounded(0x1F000000, 16f) }
+    if (light) {
+        h.edge(true)
+        layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { h.edge() }
+        })
+        val i = h.getDrawable(R.drawable.ic_search)!!
+        i.setTint(0x99000000.toInt())
+        i.setBounds(0, 0, 20.dp, 20.dp)
+        q.setCompoundDrawables(i, null, null, null)
+        q.setTextColor(ink); q.setHintTextColor(0x99000000.toInt()); q.background = rounded(0x1F000000, 16f) }
     if (Prefs.drawerBar != 0) col.addView(q, lp(MATCH, 46.dp, l = 16.dp, r = 16.dp, b = 8.dp))
     if (Prefs.drawerBar == 2) q.visibility = View.GONE
 

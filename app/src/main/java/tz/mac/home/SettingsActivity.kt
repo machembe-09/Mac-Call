@@ -397,7 +397,7 @@ class SettingsActivity : Activity() {
 
     private fun folderPage() {
         title(L("Folda"))
-        val again = preview(210.dp) { f ->
+        val again = preview(238.dp) { f ->
             val some = Apps.visible.take(8)
             val r = row(this)
             r.addView(CellView(this, Icons.folder(some.map { it.key }), L("Folda"), true, iconPx), lp(92.dp, 110.dp))

@@ -146,8 +146,8 @@ class HomeActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun edge() {
-        val dark = if (Prefs.darkIcons == 0) Prefs.darkText else Prefs.darkIcons == 2
+    fun edge(over: Boolean? = null) {
+        val dark = over ?: if (Prefs.darkIcons == 0) Prefs.darkText else Prefs.darkIcons == 2
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             (if (dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
@@ -294,6 +294,7 @@ class HomeActivity : Activity() {
         if (Prefs.homeSearch != 0) {
             val s = searchPill(this, L("Tafuta"))
             val up = Prefs.homeSearch == 1
+            s.background = rounded(0x73202228, 16f, 0x30FFFFFF)
             content.addView(s, fp(MATCH, 46.dp, if (up) Gravity.TOP else Gravity.BOTTOM, 18.dp, if (up) top + 8.dp else 0, 18.dp, if (up) 0 else dockBottom + dockH + 26.dp))
             if (editing) s.visibility = View.GONE
             bar = s
