@@ -12,60 +12,64 @@ import androidx.compose.ui.unit.Density
 import tz.mac.call.Prefs
 import tz.mac.call.t
 
-val BrandBlue = Color(0xFF123B70)
-val BrandRed = Color(0xFFD71920)
-val CallGreen = Color(0xFF1E9E4A)
-val Gold = Color(0xFFE8B931)
+val BrandBlue = Color(0xFF002F94)
+val BrandNavy = Color(0xFF001B57)
+val BrandGreen = Color(0xFF16C955)
+/** Kukata simu, makosa na spam tu. */
+val BrandRed = Color(0xFFD92D20)
+/** Kijani cha vitufe vyenye alama nyeupe (pokea/piga). */
+val CallGreen = Color(0xFF0E9A41)
+val Gold = Color(0xFFF5A524)
 
 /** Mandhari ya skrini ya simu (pia rangi ya Kadi ya simu). */
 val gradients: List<List<Color>> = listOf(
-    listOf(Color(0xFF1B4F93), Color(0xFF123B70), Color(0xFF07182F)),
+    listOf(Color(0xFF0A43BD), Color(0xFF002F94), Color(0xFF001B57)),
     listOf(Color(0xFF263244), Color(0xFF111827), Color(0xFF000000)),
     listOf(Color(0xFFE0353B), Color(0xFFA3141A), Color(0xFF3D0709)),
     listOf(Color(0xFF0E8FA6), Color(0xFF0E7490), Color(0xFF062A35)),
     listOf(Color(0xFF1F8A4C), Color(0xFF166534), Color(0xFF052E16)),
     listOf(Color(0xFF7C3AED), Color(0xFF5B21B6), Color(0xFF1E1B4B)),
-    listOf(Color(0xFF123B70), Color(0xFF5A1A3A), Color(0xFFD71920))
+    listOf(Color(0xFF002F94), Color(0xFF06566A), Color(0xFF0B7A35))
 )
 fun gradientNames() = listOf(
     t("Bluu ya Machembe", "Machembe Blue"), t("Usiku", "Night"), t("Nyekundu", "Red"), t("Bahari", "Ocean"),
-    t("Msitu", "Forest"), t("Zambarau", "Purple"), t("Machembe Bluu-Nyekundu", "Machembe Blue-Red")
+    t("Msitu", "Forest"), t("Zambarau", "Purple"), t("Machembe Bluu-Kijani", "Machembe Blue-Green")
 )
 
 val avatarColors = listOf(
-    Color(0xFF123B70), Color(0xFFD71920), Color(0xFF0E7490), Color(0xFF7C3AED), Color(0xFF166534),
-    Color(0xFFB45309), Color(0xFF9D174D), Color(0xFF334155), Color(0xFF1D4ED8)
+    Color(0xFF002F94), Color(0xFF0B7A35), Color(0xFF3E6FD9), Color(0xFF0E7490), Color(0xFF5B6785),
+    Color(0xFF96590A), Color(0xFF334E9E), Color(0xFF0E8F43), Color(0xFF4A63B8)
 )
 
 @Composable
 fun MacTheme(forceDark: Boolean = false, content: @Composable () -> Unit) {
     val dark = forceDark || when (Prefs.theme.intValue) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
     val scheme = if (dark) darkColorScheme(
-        primary = Color(0xFF9DBEF2), onPrimary = Color(0xFF07182F),
-        primaryContainer = Color(0xFF1C4A86), onPrimaryContainer = Color.White,
-        secondary = Color(0xFFFF7A7E), onSecondary = Color(0xFF3D0709),
-        secondaryContainer = Color(0xFF5A1216), onSecondaryContainer = Color(0xFFFFDAD8),
+        primary = Color(0xFF8FB0FF), onPrimary = BrandNavy,
+        primaryContainer = Color(0xFF1E4FC2), onPrimaryContainer = Color.White,
+        secondary = Color(0xFF3DDC7A), onSecondary = BrandNavy,
+        secondaryContainer = Color(0xFF0C4A2C), onSecondaryContainer = Color(0xFFDDF6E6),
         tertiary = Gold,
-        error = Color(0xFFFF7A7E),
-        background = Color(0xFF0D131B), onBackground = Color(0xFFE6EAF0),
-        surface = Color(0xFF0D131B), onSurface = Color(0xFFE6EAF0),
-        surfaceVariant = Color(0xFF1C2530), onSurfaceVariant = Color(0xFFB7C0CC),
-        surfaceContainer = Color(0xFF151D27), surfaceContainerHigh = Color(0xFF1C2530),
-        surfaceContainerLow = Color(0xFF121922), surfaceContainerHighest = Color(0xFF232E3B),
-        outlineVariant = Color(0xFF2B3644)
+        error = Color(0xFFFF8A80),
+        background = Color(0xFF000F33), onBackground = Color(0xFFEEF3FC),
+        surface = Color(0xFF000F33), onSurface = Color(0xFFEEF3FC),
+        surfaceVariant = Color(0xFF12275C), onSurfaceVariant = Color(0xFFA5B3D3),
+        surfaceContainer = Color(0xFF0A1D4A), surfaceContainerHigh = Color(0xFF12275C),
+        surfaceContainerLow = Color(0xFF061540), surfaceContainerHighest = Color(0xFF1A3270),
+        outlineVariant = Color(0xFF23386F)
     ) else lightColorScheme(
         primary = BrandBlue, onPrimary = Color.White,
-        primaryContainer = Color(0xFFDCE7F7), onPrimaryContainer = BrandBlue,
-        secondary = BrandRed, onSecondary = Color.White,
-        secondaryContainer = Color(0xFFFFE1DF), onSecondaryContainer = Color(0xFF5A0A0D),
-        tertiary = Color(0xFFB8860B),
+        primaryContainer = Color(0xFFDFE8FA), onPrimaryContainer = BrandBlue,
+        secondary = Color(0xFF0B7A35), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFDDF6E6), onSecondaryContainer = Color(0xFF053D1A),
+        tertiary = Color(0xFF96590A),
         error = BrandRed,
-        background = Color.White, onBackground = Color(0xFF111827),
-        surface = Color.White, onSurface = Color(0xFF111827),
-        surfaceVariant = Color(0xFFEEF2F8), onSurfaceVariant = Color(0xFF4B5563),
-        surfaceContainer = Color(0xFFF2F5FA), surfaceContainerHigh = Color(0xFFEAEFF6),
-        surfaceContainerLow = Color(0xFFF7F9FC), surfaceContainerHighest = Color(0xFFE3E9F2),
-        outlineVariant = Color(0xFFD9E0EA)
+        background = Color.White, onBackground = BrandNavy,
+        surface = Color.White, onSurface = BrandNavy,
+        surfaceVariant = Color(0xFFEEF3FC), onSurfaceVariant = Color(0xFF5B6785),
+        surfaceContainer = Color(0xFFEEF3FC), surfaceContainerHigh = Color(0xFFE3EBFB),
+        surfaceContainerLow = Color(0xFFF6F9FE), surfaceContainerHighest = Color(0xFFD9E3F7),
+        outlineVariant = Color(0xFFD3DDF0)
     )
     val d = LocalDensity.current
     val scale = if (Prefs.largeText.value) 1.18f else 1f

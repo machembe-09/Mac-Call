@@ -404,7 +404,7 @@ fun CallerBlock(call: Call, compact: Boolean, state: Int) {
             d.loc?.let { l ->
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.LocationOn, null, tint = Gold, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.LocationOn, null, tint = BrandGreen, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(l.text(), color = W, fontSize = 15.sp)
                 }
@@ -630,7 +630,7 @@ fun SimSelect(call: Call) {
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         accts.forEachIndexed { i, h ->
-            Button(onClick = { call.phoneAccountSelected(h, false) }, colors = ButtonDefaults.buttonColors(containerColor = if (i == 0) CallGreen else BrandRed)) {
+            Button(onClick = { call.phoneAccountSelected(h, false) }, colors = ButtonDefaults.buttonColors(containerColor = if (i == 0) CallGreen else Color(0xFF3E6FD9))) {
                 Icon(Icons.Filled.SimCard, null); Spacer(Modifier.width(6.dp))
                 Text("SIM ${i + 1} " + (Dialer.account(ctx, h)?.label ?: ""))
             }

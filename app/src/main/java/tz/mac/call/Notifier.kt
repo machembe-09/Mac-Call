@@ -23,7 +23,7 @@ object Notifier {
     const val ID_CALL = 1001
     const val ID_MISSED = 1002
     const val ID_REC = 1003
-    private const val BLUE = 0xFF123B70.toInt()
+    private const val BLUE = 0xFF002F94.toInt()
 
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -148,7 +148,7 @@ object Notifier {
         val open = act(ctx, 6, Intent(ctx, MainActivity::class.java).putExtra("recents", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val b = NotificationCompat.Builder(ctx, CH_MISS)
             .setSmallIcon(R.drawable.ic_stat_call)
-            .setColor(0xFFD71920.toInt())
+            .setColor(0xFFD92D20.toInt())
             .setContentTitle(if (count > 1) t("Simu $count ulizokosa", "$count missed calls") else t("Simu uliyokosa", "Missed call"))
             .setContentText(name)
             .setNumber(count)

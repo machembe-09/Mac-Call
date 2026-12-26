@@ -178,7 +178,7 @@ fun SimPickDialog() {
                         }
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.SimCard, null, tint = if (i == 0) BrandBlue else BrandRed)
+                            Icon(Icons.Filled.SimCard, null, tint = if (i == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("SIM ${i + 1}", fontWeight = FontWeight.SemiBold)
@@ -267,7 +267,7 @@ fun HomeScreen(nav: Nav, act: MainActivity, isDefault: Boolean) {
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { nav.push(Route.Dial("")) }, containerColor = BrandBlue, contentColor = androidx.compose.ui.graphics.Color.White,
+            FloatingActionButton(onClick = { nav.push(Route.Dial("")) }, containerColor = BrandGreen, contentColor = BrandNavy,
                 shape = RoundedCornerShape(20.dp)) {
                 Icon(Icons.Filled.Dialpad, t("Kibodi", "Keypad"))
             }

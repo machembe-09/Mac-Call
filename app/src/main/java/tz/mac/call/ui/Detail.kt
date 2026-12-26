@@ -111,7 +111,7 @@ fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
                     if (loc != null) {
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.LocationOn, null, Modifier.size(16.dp), tint = BrandRed)
+                            Icon(Icons.Filled.LocationOn, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
                             Text(loc.text(), style = MaterialTheme.typography.bodyMedium)
                         }
                     }

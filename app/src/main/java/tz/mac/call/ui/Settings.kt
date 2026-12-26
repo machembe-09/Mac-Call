@@ -83,7 +83,7 @@ fun SettingsLockGate(nav: Nav) {
         item {
             Spacer(Modifier.height(40.dp))
             Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.Lock, null, tint = Gold, modifier = Modifier.size(56.dp))
+                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.height(18.dp))
                 Text(t("Weka nenosiri kuingia", "Enter password to continue"), fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 Spacer(Modifier.height(18.dp))
@@ -201,7 +201,7 @@ fun MainSettings(nav: Nav) {
                     t("Jina, mtandao, mahali na kuchuja spam", "Name, network, location & spam filter"), onClick = { nav.push(Route.Settings("callerid")) })
             }
         }
-        item { Text(t("Jumla", "General"), color = Gold, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 8.dp)) }
+        item { Text(t("Jumla", "General"), color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 8.dp)) }
         items(general.size) { i ->
             val s = general[i]
             GroupItem(i, general.size) { RowItem(s.icon, s.title, s.sub, onClick = { s.page?.let { nav.push(Route.Settings(it)) } ?: s.action?.invoke() }) }
@@ -787,14 +787,14 @@ fun StatsPage(nav: Nav) {
         item {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(t("Ulizopokea", "Incoming"), "$inc", CallGreen, Modifier.weight(1f))
-                StatTile(t("Ulizopiga", "Outgoing"), "$out", BrandBlue, Modifier.weight(1f))
-                StatTile(t("Ulizokosa", "Missed"), "$miss", BrandRed, Modifier.weight(1f))
+                StatTile(t("Ulizopokea", "Incoming"), "$inc", MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                StatTile(t("Ulizopiga", "Outgoing"), "$out", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                StatTile(t("Ulizokosa", "Missed"), "$miss", MaterialTheme.colorScheme.error, Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(t("Muda wa kuongea", "Talk time"), Fmt.dur(talk).ifBlank { "0" }, BrandBlue, Modifier.weight(1f))
-                StatTile(t("Muda wa simu ulizopiga", "Outgoing time"), Fmt.dur(outTalk).ifBlank { "0" }, Gold, Modifier.weight(1f))
+                StatTile(t("Muda wa kuongea", "Talk time"), Fmt.dur(talk).ifBlank { "0" }, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                StatTile(t("Muda wa simu ulizopiga", "Outgoing time"), Fmt.dur(outTalk).ifBlank { "0" }, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
             }
         }
         item { SectionTitle(t("Unaoongea nao zaidi", "Top contacts")) }
@@ -836,7 +836,7 @@ fun AboutPage(nav: Nav) {
                 Spacer(Modifier.height(12.dp))
                 Text("Mac-Call", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(t("Toleo ", "Version ") + (ver ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Machembe", color = BrandRed, fontWeight = FontWeight.SemiBold)
+                Text("Machembe", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
             }
         }
         item {

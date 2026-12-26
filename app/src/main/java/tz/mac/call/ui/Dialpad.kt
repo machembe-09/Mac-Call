@@ -162,7 +162,7 @@ fun DialpadScreen(nav: Nav, initial: String) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             accts.take(2).forEachIndexed { i, h ->
                                 Button(onClick = { doCall(h) }, modifier = Modifier.weight(1f).height(60.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = if (i == 0) CallGreen else BrandBlue, contentColor = Color.White),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (i == 0) CallGreen else Color(0xFF3E6FD9), contentColor = Color.White),
                                     shape = RoundedCornerShape(30.dp)) {
                                     Icon(Icons.Filled.Call, null); Spacer(Modifier.width(8.dp)); Text("SIM ${i + 1}", fontWeight = FontWeight.Bold)
                                 }
