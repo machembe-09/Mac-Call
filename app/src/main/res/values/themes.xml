@@ -6,7 +6,7 @@
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:colorAccent">@color/brand_blue</item>
+        <item name="android:colorAccent">@color/brand_green</item>
         <item name="android:windowContentTransitions">false</item>
     </style>
     <style name="SettingsTheme" parent="android:Theme.Material.Light.NoActionBar">

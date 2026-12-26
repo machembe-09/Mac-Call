@@ -74,7 +74,7 @@ val folderPx: Int get() = if (Prefs.folderMatch) iconPx else (60.dp * Prefs.fold
 /** Nafasi ya jina chini ya ikoni kwa ukubwa wa maandishi uliochaguliwa. */
 fun labelH(sp: Int): Int = (sp * 1.25f * Resources.getSystem().displayMetrics.scaledDensity).toInt() + 5.dp
 val drawerCell: Int get() = drawerPx + (if (Prefs.drawerLabels) labelH(Prefs.drawerText) else 2.dp) + Prefs.drawerGap.dp
-val drawerBack: Int get() = ((Prefs.drawerDark * 255 / 100) shl 24) or when (Prefs.drawerColor) { 1 -> Prefs.accent and 0xFFFFFF; 2 -> 0xF4F5F8; else -> 0x101218 }
+val drawerBack: Int get() = ((Prefs.drawerDark * 255 / 100) shl 24) or when (Prefs.drawerColor) { 1 -> Prefs.accent and 0xFFFFFF; 2 -> 0xEEF3FC; else -> 0x000B26 }
 /** Urefu wa dock yote: ikoni, jina kama lipo, na nafasi ya juu na chini. */
 val dockHeight: Int get() = if (!Prefs.dockOn) 0 else dockPx + (if (Prefs.dockLabels) labelH(Prefs.dockText) else 0) + 2 * Prefs.dockPad.dp
 fun dockBack() = rounded(((Prefs.dockAlpha * 255 / 100) shl 24) or (Prefs.dockColor and 0xFFFFFF), Prefs.dockRadius.toFloat(), 0x30FFFFFF)
@@ -177,7 +177,7 @@ class CellView(c: Context, var icon: Bitmap?, val label: String, val showLabel: 
 
     private fun drawBadge(canvas: Canvas, r: RectF) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = 0xFFD7232A.toInt()
+        p.color = 0xFFD92D20.toInt()
         if (Prefs.badges == 2) {
             canvas.drawCircle(r.right - 3f.dp, r.top + 3f.dp, 6f.dp, p)
             return
@@ -608,8 +608,9 @@ class InfoCard(c: Context, val kind: String) : View(c) {
     private val reg = Typeface.create("sans-serif", Typeface.NORMAL)
     private val med = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val thin = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    private val red = 0xFFD7232A.toInt()
-    private val ink = 0xFF16181D.toInt()
+    private val red = 0xFFD92D20.toInt()
+    private val green = 0xFF0B7A35.toInt()
+    private val ink = 0xFF001B57.toInt()
 
     init { contentDescription = L(NAMES[kind] ?: "") }
 
@@ -641,12 +642,12 @@ class InfoCard(c: Context, val kind: String) : View(c) {
                 val m = now.get(Calendar.MINUTE)
                 hand(c, cx, cy, (now.get(Calendar.HOUR) + m / 60f) * 30, r * .5f, 4.2f * u, ink)
                 hand(c, cx, cy, m * 6f, r * .74f, 3.2f * u, ink)
-                p.color = red
+                p.color = green
                 c.drawCircle(cx, cy, 3 * u, p)
             }
             "cal" -> {
                 c.drawColor(Color.WHITE)
-                t(c, MONTHS[now.get(Calendar.MONTH)].uppercase(), 11 * u, 18 * u, 9.5f * u, red, med)
+                t(c, MONTHS[now.get(Calendar.MONTH)].uppercase(), 11 * u, 18 * u, 9.5f * u, green, med)
                 val cw = (w - 16 * u) / 7
                 val first = now.clone() as Calendar
                 first.set(Calendar.DAY_OF_MONTH, 1)
@@ -655,21 +656,21 @@ class InfoCard(c: Context, val kind: String) : View(c) {
                 val weeks = (off + days + 6) / 7
                 val rh = (h - 36 * u) / weeks
                 val heads = if (Prefs.lang == 1) arrayOf("M", "T", "W", "T", "F", "S", "S") else arrayOf("J", "J", "J", "A", "I", "J", "J")
-                for (n in 0 until 7) t(c, heads[n], 8 * u + cw * (n + .5f), 29 * u, 7 * u, 0xFF8A8F99.toInt(), med, Paint.Align.CENTER)
+                for (n in 0 until 7) t(c, heads[n], 8 * u + cw * (n + .5f), 29 * u, 7 * u, 0xFF7A86A3.toInt(), med, Paint.Align.CENTER)
                 for (d in 1..days) {
                     val i = off + d - 1
                     val x = 8 * u + cw * (i % 7 + .5f)
                     val y = 33 * u + rh * (i / 7 + .5f)
                     val today = d == now.get(Calendar.DAY_OF_MONTH)
-                    if (today) { p.color = red; c.drawCircle(x, y, 6 * u, p) }
-                    t(c, d.toString(), x, y + 2.8f * u, 7.8f * u, if (today) Color.WHITE else if (i % 7 > 4) 0xFF8A8F99.toInt() else ink, med, Paint.Align.CENTER)
+                    if (today) { p.color = green; c.drawCircle(x, y, 6 * u, p) }
+                    t(c, d.toString(), x, y + 2.8f * u, 7.8f * u, if (today) Color.WHITE else if (i % 7 > 4) 0xFF7A86A3.toInt() else ink, med, Paint.Align.CENTER)
                 }
             }
             "date" -> {
                 c.drawColor(Color.WHITE)
-                t(c, DAYS[dow].uppercase(), 13 * u, 24 * u, 11 * u, red, med)
+                t(c, DAYS[dow].uppercase(), 13 * u, 24 * u, 11 * u, green, med)
                 t(c, now.get(Calendar.DAY_OF_MONTH).toString(), 11 * u, 66 * u, 46 * u, ink, thin)
-                t(c, MONTHS[now.get(Calendar.MONTH)] + " " + now.get(Calendar.YEAR), 13 * u, 86 * u, 10 * u, 0xFF6B707A.toInt())
+                t(c, MONTHS[now.get(Calendar.MONTH)] + " " + now.get(Calendar.YEAR), 13 * u, 86 * u, 10 * u, 0xFF5B6785.toInt())
             }
             "battery" -> {
                 c.drawColor(ink)
@@ -682,10 +683,10 @@ class InfoCard(c: Context, val kind: String) : View(c) {
                 p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 8 * u; p.strokeCap = Paint.Cap.ROUND
                 p.color = 0x33FFFFFF
                 c.drawArc(o, 0f, 360f, false, p)
-                p.color = if (pct <= 20 && !plug) red else 0xFF34C46A.toInt()
+                p.color = if (pct <= 20 && !plug) red else 0xFF16C955.toInt()
                 c.drawArc(o, -90f, 3.6f * pct, false, p)
                 t(c, "$pct%", w / 2, h / 2 + 5 * u, 18 * u, Color.WHITE, med, Paint.Align.CENTER)
-                t(c, if (plug) L("Inachaji") else L("Betri"), w / 2, h / 2 + 16 * u, 8 * u, 0xFFB5BAC4.toInt(), reg, Paint.Align.CENTER)
+                t(c, if (plug) L("Inachaji") else L("Betri"), w / 2, h / 2 + 16 * u, 8 * u, 0xFFA5B3D3.toInt(), reg, Paint.Align.CENTER)
             }
             else -> {
                 p.style = Paint.Style.FILL
@@ -749,7 +750,7 @@ class Look(val name: String, val top: Int, val bottom: Int, val a: Int, val b: I
 object Looks {
     private fun h(s: String) = Color.parseColor(s)
     val all = listOf(
-        Look("Machembe", h("#16357F"), h("#0C1B45"), h("#3F74E6"), h("#D7232A"), h("#2A50A8"), 0),
+        Look("Machembe", h("#002F94"), h("#001B57"), h("#2B5FD0"), h("#0E9A41"), h("#002F94"), 0),
         Look("Machweo", h("#3B1B5A"), h("#E8703A"), h("#F2A65A"), h("#C2306B"), h("#C2306B"), 0),
         Look("Bahari", h("#04324A"), h("#0B8C99"), h("#2FD0C5"), h("#0A4F8A"), h("#0B7E99"), 0),
         Look("Msitu", h("#0E2A1E"), h("#3E7C4A"), h("#A7C957"), h("#14553A"), h("#2F7A4B"), 0),

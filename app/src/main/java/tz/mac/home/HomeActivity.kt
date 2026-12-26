@@ -475,11 +475,11 @@ class HomeActivity : Activity() {
         val gone = { if (wid != 0) { host.deleteAppWidgetId(wid); widgetViews.remove(wid) } }
         if (!Prefs.undo) { gone(); if (it.small) toast(L("Imetolewa Home. App bado ipo kwenye orodha ya app zote.")); return }
         val r = row(this)
-        r.background = rounded(0xF21C1E24.toInt(), 16f)
+        r.background = rounded(0xF20A1D4A.toInt(), 16f)
         r.setPadding(18.dp, 0, 8.dp, 0)
         r.elevation = 8f.dp
         r.addView(text(this, L("Imeondolewa Home"), 15f), lp(0, WRAP, 1f))
-        val b = text(this, L("Rudisha"), 15f, 0xFF9DBBFF.toInt(), true)
+        val b = text(this, L("Rudisha"), 15f, 0xFF8FB0FF.toInt(), true)
         b.gravity = Gravity.CENTER
         b.setPadding(16.dp, 0, 16.dp, 0)
         b.setOnClickListener {
@@ -642,7 +642,7 @@ class HomeActivity : Activity() {
         for ((n, s) in names.withIndex()) {
             val t = text(this, s, 14f, bold = true)
             t.gravity = Gravity.CENTER
-            t.background = rounded(if (n == 1) 0xE62A50A8.toInt() else 0xE6D7232A.toInt(), 20f)
+            t.background = rounded(if (n == 1) 0xE6002F94.toInt() else 0xE6D92D20.toInt(), 20f)
             r.addView(t, lp(0, 44.dp, 1f, l = if (n > 0) 8.dp else 0))
         }
         editBar.visibility = View.INVISIBLE
@@ -896,7 +896,7 @@ class HomeActivity : Activity() {
             if (n > 0) { val s = View(this); s.setBackgroundColor(0x22000000); box.addView(s, lp(MATCH, 1)) }
             val l = row(this)
             l.setPadding(16.dp, 0, 12.dp, 0)
-            l.addView(text(this, r.label, 16f, if (r.danger) 0xFFD7232A.toInt() else 0xFF16181D.toInt()).also { it.maxLines = 1 }, lp(0, WRAP, 1f))
+            l.addView(text(this, r.label, 16f, if (r.danger) 0xFFD92D20.toInt() else 0xFF001B57.toInt()).also { it.maxLines = 1 }, lp(0, WRAP, 1f))
             if (r.icon != null) { val i = ImageView(this); i.setImageDrawable(r.icon); l.addView(i, lp(24.dp, 24.dp)) }
             l.background = ripple()
             l.setOnClickListener { close(layer); r.act() }
@@ -905,7 +905,7 @@ class HomeActivity : Activity() {
         val sc = ScrollView(this)
         sc.isVerticalScrollBarEnabled = false
         sc.addView(box)
-        sc.background = rounded(0xF2F6F7FA.toInt(), 16f)
+        sc.background = rounded(0xF2F6F9FE.toInt(), 16f)
         sc.clipToOutline = true
         sc.elevation = 12f.dp
         val w = 250.dp

@@ -31,10 +31,10 @@ class SettingsActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
 
     private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    private val bg get() = if (dark) 0xFF000000.toInt() else 0xFFF1F2F6.toInt()
-    private val card get() = if (dark) 0xFF1B1C20.toInt() else Color.WHITE
-    private val ink get() = if (dark) Color.WHITE else 0xFF16181D.toInt()
-    private val dim get() = if (dark) 0xFF9A9FAA.toInt() else 0xFF6B707A.toInt()
+    private val bg get() = if (dark) 0xFF000B26.toInt() else 0xFFEEF3FC.toInt()
+    private val card get() = if (dark) 0xFF0A1D4A.toInt() else Color.WHITE
+    private val ink get() = if (dark) Color.WHITE else 0xFF001B57.toInt()
+    private val dim get() = if (dark) 0xFFA5B3D3.toInt() else 0xFF5B6785.toInt()
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -95,7 +95,7 @@ class SettingsActivity : Activity() {
     private fun title(s: String) {
         if (page == "main") { col.addView(text(this, s, 32f, ink, true), lp(MATCH, WRAP, t = 8.dp, b = 6.dp)); return }
         val r = row(this)
-        val t = text(this, "‹", 34f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt())
+        val t = text(this, "‹", 34f, if (dark) 0xFF8FB0FF.toInt() else 0xFF002F94.toInt())
         t.gravity = Gravity.CENTER
         t.contentDescription = L("‹ Rudi")
         @Suppress("DEPRECATION")
@@ -191,7 +191,7 @@ class SettingsActivity : Activity() {
         fun step(s: String, d: Int) {
             val t = text(this, s, 20f, Color.WHITE, true)
             t.gravity = Gravity.CENTER
-            t.background = rounded(0xFF2A50A8.toInt(), 14f)
+            t.background = rounded(0xFF002F94.toInt(), 14f)
             t.contentDescription = "$name $s"
             t.setOnClickListener {
                 val v = (bar.progress + d).coerceIn(0, bar.max)
@@ -365,7 +365,7 @@ class SettingsActivity : Activity() {
         val box = column(this)
         box.setPadding(12.dp, 11.dp, 12.dp, 9.dp)
         box.addView(text(this, L("Rangi ya nyuma"), 16.5f, ink), lp(MATCH, WRAP, l = 4.dp, b = 6.dp))
-        val list = listOf("#FFFFFF", "#000000", "#2A50A8", "#D7232A", "#0B7E99", "#2F7A4B", "#0E3B1E",
+        val list = listOf("#FFFFFF", "#000000", "#002F94", "#16C955", "#0B7E99", "#0B7A35", "#0E3B1E",
             "#C08A2A", "#E8703A", "#C2306B", "#6A3FB5", "#5B6B7F", "#3A2A20").map { Color.parseColor(it) }
         val names = listOf("Nyeupe", "Nyeusi", "Bluu", "Nyekundu", "Bahari", "Kijani", "Kijani kizito", "Dhahabu", "Chungwa", "Waridi", "Zambarau", "Kijivu", "Kahawia")
         val now = Prefs.dockColor
@@ -375,9 +375,9 @@ class SettingsActivity : Activity() {
                 val custom = n == 13
                 val c = if (custom) now else list[n]
                 val on = if (custom) now !in list else now == c
-                val t = text(this, if (on) "✓" else if (custom) "+" else "", 18f, if (Color.red(c) + Color.green(c) + Color.blue(c) > 520) 0xFF16181D.toInt() else Color.WHITE, true)
+                val t = text(this, if (on) "✓" else if (custom) "+" else "", 18f, if (Color.red(c) + Color.green(c) + Color.blue(c) > 520) 0xFF001B57.toInt() else Color.WHITE, true)
                 t.gravity = Gravity.CENTER
-                t.background = rounded(c, 19f, if (on) 0xFF6F9BFF.toInt() else 0x66888888)
+                t.background = rounded(c, 19f, if (on) 0xFF16C955.toInt() else 0x66888888)
                 t.contentDescription = L(if (custom) "Rangi nyingine" else names[n])
                 t.setOnClickListener { if (custom) pickColor(now) else setDockColor(c) }
                 val f = FrameLayout(this)
@@ -753,7 +753,7 @@ class SettingsActivity : Activity() {
         section("", if (l.isEmpty()) null else L("Gusa app kuifungua. Gusa \"Onyesha\" kuirudisha."))
         if (l.isEmpty()) line(L("Hakuna app iliyofichwa"), L("Kuficha: bonyeza ikoni kwa muda, kisha \"Ficha app\""), null, null)
         for (a in l) {
-            val b = text(this, L("Onyesha"), 15f, if (dark) 0xFF8FB0F5.toInt() else 0xFF2A50A8.toInt(), true)
+            val b = text(this, L("Onyesha"), 15f, if (dark) 0xFF8FB0FF.toInt() else 0xFF002F94.toInt(), true)
             b.setPadding(10.dp, 10.dp, 4.dp, 10.dp)
             b.setOnClickListener {
                 h.remove(a.key)

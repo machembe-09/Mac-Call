@@ -50,7 +50,7 @@ fun buildToday(h: HomeActivity): View {
     val col = column(h)
     col.setPadding(20.dp, h.top + 18.dp, 20.dp, h.bottom + 30.dp)
     sc.addView(col)
-    val ink = if (Prefs.darkText) 0xFF16181D.toInt() else Color.WHITE
+    val ink = if (Prefs.darkText) 0xFF001B57.toInt() else Color.WHITE
     val n = Calendar.getInstance()
     col.addView(text(h, L("Leo"), 34f, ink, true))
     col.addView(text(h, DAYS[n.get(Calendar.DAY_OF_WEEK) - 1] + ", " + n.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[n.get(Calendar.MONTH)], 16f, ink))
@@ -100,11 +100,11 @@ fun buildToday(h: HomeActivity): View {
         val box = column(h)
         box.background = rounded(0xF2FFFFFF.toInt(), 24f)
         box.setPadding(18.dp, 14.dp, 18.dp, 14.dp)
-        box.addView(text(h, L("Matukio yajayo"), 14f, 0xFFD7232A.toInt(), true))
-        if (ev.isEmpty()) box.addView(text(h, L("Hakuna tukio kwa siku saba zijazo"), 15f, 0xFF6B707A.toInt()), lp(MATCH, WRAP, t = 6.dp))
+        box.addView(text(h, L("Matukio yajayo"), 14f, 0xFF0B7A35.toInt(), true))
+        if (ev.isEmpty()) box.addView(text(h, L("Hakuna tukio kwa siku saba zijazo"), 15f, 0xFF5B6785.toInt()), lp(MATCH, WRAP, t = 6.dp))
         for ((w, s) in ev) {
-            box.addView(text(h, s, 16f, 0xFF16181D.toInt(), true), lp(MATCH, WRAP, t = 8.dp))
-            box.addView(text(h, w, 13f, 0xFF6B707A.toInt()))
+            box.addView(text(h, s, 16f, 0xFF001B57.toInt(), true), lp(MATCH, WRAP, t = 8.dp))
+            box.addView(text(h, w, 13f, 0xFF5B6785.toInt()))
         }
         box.setOnClickListener { Apps.open(h, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) }
         col.addView(box, lp(MATCH, WRAP, t = 14.dp))
@@ -148,16 +148,16 @@ fun buildToday(h: HomeActivity): View {
 
     // kumbukumbu fupi
     val note = column(h)
-    note.background = rounded(0xFFFFF6D6.toInt(), 24f)
+    note.background = rounded(0xFFE3F7EA.toInt(), 24f)
     note.setPadding(18.dp, 14.dp, 18.dp, 14.dp)
-    note.addView(text(h, L("Kumbukumbu"), 14f, 0xFF9A6B00.toInt(), true))
+    note.addView(text(h, L("Kumbukumbu"), 14f, 0xFF0B7A35.toInt(), true))
     val e = EditText(h)
     e.background = null
     e.setPadding(0, 6.dp, 0, 0)
     e.setText(Prefs.s("note", ""))
     e.hint = L("Andika jambo la kukumbuka leo")
     e.setHintTextColor(0x88000000.toInt())
-    e.setTextColor(0xFF2B2410.toInt())
+    e.setTextColor(0xFF001B57.toInt())
     e.textSize = 16f
     e.gravity = Gravity.TOP
     e.minLines = 2
@@ -209,7 +209,7 @@ private var drawerPos = 0
 
 fun openDrawer(h: HomeActivity) {
     val light = Prefs.drawerColor == 2 && Prefs.drawerDark > 45
-    val ink = if (light) 0xFF16181D.toInt() else Color.WHITE
+    val ink = if (light) 0xFF001B57.toInt() else Color.WHITE
     Slide.start()
     val layer = FrameLayout(h)
     layer.setBackgroundColor(drawerBack)
@@ -479,7 +479,7 @@ fun find(s: String): List<AppInfo> {
 
 fun openSearch(h: HomeActivity) {
     val layer = FrameLayout(h)
-    layer.setBackgroundColor(if (Build.VERSION.SDK_INT >= 31 && Prefs.blur) 0x80101218.toInt() else 0xE0101218.toInt())
+    layer.setBackgroundColor(if (Build.VERSION.SDK_INT >= 31 && Prefs.blur) 0x80000B26.toInt() else 0xE0000B26.toInt())
     layer.setOnClickListener { h.close(layer) }
     val col = column(h)
     col.setPadding(16.dp, h.top + 10.dp, 16.dp, 0)
@@ -628,7 +628,7 @@ fun widgetPicker(h: HomeActivity) {
     layer.setOnClickListener { h.close(layer) }
     val box = column(h)
     box.isClickable = true
-    box.background = rounded(0xFF1C1E24.toInt(), 28f)
+    box.background = rounded(0xFF0A1D4A.toInt(), 28f)
     box.addView(text(h, L("Ongeza widget"), 20f, bold = true), lp(MATCH, WRAP, l = 20.dp, t = 18.dp, b = 8.dp))
 
     val pm = h.packageManager
@@ -659,13 +659,13 @@ fun widgetPicker(h: HomeActivity) {
         override fun getView(p: Int, old: View?, parent: ViewGroup?): View {
             val it = items[p]
             if (it is String) {
-                val t = text(h, it, 14f, 0xFFAAB0BD.toInt(), true)
+                val t = text(h, it, 14f, 0xFFA5B3D3.toInt(), true)
                 t.setPadding(6.dp, 16.dp, 6.dp, 6.dp)
                 return t
             }
             val f = FrameLayout(h)
             val r = row(h)
-            r.background = rounded(0xFF2A2D35.toInt(), 18f)
+            r.background = rounded(0xFF12275C.toInt(), 18f)
             r.setPadding(12.dp, 12.dp, 12.dp, 12.dp)
             f.addView(r, fp(MATCH, WRAP, b = 8.dp))
             if (it is AppWidgetProviderInfo) {

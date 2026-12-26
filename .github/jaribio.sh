@@ -33,5 +33,6 @@ adb shell input swipe $(at 90 60) $(at 10 60) 150; adb shell input swipe $(at 90
 adb shell am start -S -n $P/.SettingsActivity --es page list >/dev/null; sleep 4; adb shell input swipe $(at 50 85) $(at 50 40) 500; sleep 1
 tapon "Sliding type"; shot chaguo 2; tapon Infinite; shot baada 2
 home_; adb shell input swipe $(at 50 50) $(at 50 15) 200; shot bila-mwisho 14
+setp lang=0; home_; shot nyumbani 3; page main 1; adb shell cmd uimode night yes; page main 0; adb shell cmd uimode night no
 alive mwisho
 adb shell pidof $P | sed 's/^/@@PID /'

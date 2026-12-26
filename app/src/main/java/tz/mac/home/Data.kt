@@ -135,7 +135,8 @@ object Prefs {
     val autoAdd get() = b("autoAdd", true)
     val dockGlass get() = b("dockGlass", true)
     val darkText get() = b("darkText", false)
-    val accent get() = i("accent", 0xFF2A50A8.toInt())
+    /** Bluu ya zamani ya Machembe (2A50A8) hubadilika yenyewe kuwa mpya. */
+    val accent get() = i("accent", 0xFF002F94.toInt()).let { if (it == 0xFF2A50A8.toInt()) 0xFF002F94.toInt() else it }
     val contacts get() = b("contacts", false)
 
     fun set(k: String): MutableSet<String> {
