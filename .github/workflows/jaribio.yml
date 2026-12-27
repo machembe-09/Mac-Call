@@ -1,0 +1,32 @@
+name: Jaribio la rekodi
+on:
+  push:
+    branches: [ jaribio-rekodi ]
+permissions:
+  contents: read
+jobs:
+  jaribio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: machembe-09/Mac-SMS, ref: rekodi-ofisi, path: sms }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - name: Jenga
+        run: |
+          chmod +x gradlew sms/gradlew
+          ./gradlew assembleRelease --no-daemon -q 2>&1 | grep -vE "^w:" | tail -30; test ${PIPESTATUS[0]} = 0
+          (cd sms && ./gradlew assembleRelease --no-daemon -q 2>&1 | grep -vE "^w:" | tail -30; test ${PIPESTATUS[0]} = 0)
+          # toleo la jaribio: seva ya bandia
+          for f in app/src/main/java/tz/mac/call/RecCleaner.kt sms/app/src/main/java/tz/mac/sms/Relay.kt; do sed -i 's#https://tajxjovqsagjxdxrdjrm.supabase.co#http://10.0.2.2:8200#' $f; done
+          for f in app sms/app; do sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $f/src/main/AndroidManifest.xml; done
+          ./gradlew assembleDebug --no-daemon -q; (cd sms && ./gradlew assembleDebug --no-daemon -q)
+          cp app/build/outputs/apk/debug/app-debug.apk call.apk; cp sms/app/build/outputs/apk/debug/app-debug.apk sms.apk
+      - name: Washa KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick ffmpeg
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/jaribio.sh }
