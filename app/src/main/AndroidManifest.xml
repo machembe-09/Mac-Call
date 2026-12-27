@@ -95,6 +95,9 @@
 
         <receiver android:name=".CallActionReceiver" android:exported="false" />
 
+        <!-- Rekodi zinazosubiri kutumwa Mac Ofisi (Mac - SMS peke yake inajibiwa) -->
+        <provider android:name=".RecProvider" android:authorities="tz.mac.call.rec" android:exported="true" />
+
         <receiver android:name=".RecSyncReceiver" android:exported="true">
             <intent-filter><action android:name="tz.mac.call.REC_SYNC" /></intent-filter>
         </receiver>

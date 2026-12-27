@@ -17,12 +17,17 @@ object RecCleaner {
     private const val SBK = "sb_publishable_2g_gKeXCe6QpETo6jmi4Uw_ti7vnrTO"
     @Volatile private var busy = false
 
+    @Volatile private var last = 0L
+    /** Ukaguzi wa mara kwa mara (kila dakika 10), hata kama hakuna simu mpya. */
+    fun maybe(ctx: Context) { val n = System.currentTimeMillis(); if (n - last > 600_000L) { last = n; run(ctx) } }
+
     fun run(ctx: Context, done: (() -> Unit)? = null) {
         if (busy) { done?.invoke(); return }
         busy = true
         val app = ctx.applicationContext
         Thread {
             try {
+                Outbox.sweep(app)
                 val list = Recorder.list(app).filter { it.name.startsWith("MacCall_") }
                     .take(200)
                 if (list.isNotEmpty()) {
@@ -36,6 +41,8 @@ object RecCleaner {
                         val got = JSONArray(h.inputStream.bufferedReader().use { it.readText() })
                         val up = HashSet<String>(); for (i in 0 until got.length()) up += got.optString(i)
                         list.filter { it.name in up }.forEach { Recorder.delete(app, it) }
+                        // Simu ya ofisi: ambazo hazijafika seva zitolewe kwenye folda ya simu, zisubiri kutumwa
+                        if (Outbox.on(app)) list.filter { it.name !in up }.forEach { Outbox.adopt(app, it) }
                     } else h.errorStream?.close()
                 }
             } catch (_: Exception) { } finally { busy = false; done?.invoke() }

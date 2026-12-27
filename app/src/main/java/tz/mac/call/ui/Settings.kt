@@ -858,7 +858,9 @@ fun AboutPage(nav: Nav) {
 fun RecordingsPage(nav: Nav) {
     val ctx = LocalContext.current
     var rev by remember { mutableIntStateOf(0) }
-    val list = remember(rev) { Recorder.list(ctx) }
+    val office = remember(rev) { Outbox.on(ctx) }
+    val waiting = remember(rev) { Outbox.files(ctx) }
+    val list = remember(rev) { if (office) emptyList() else Recorder.list(ctx) }
     var del by remember { mutableStateOf<Recording?>(null) }
     PageScaffold(t("Rekodi za simu", "Call recordings"), { nav.pop() }) {
         item {
@@ -886,8 +888,14 @@ fun RecordingsPage(nav: Nav) {
         item { SwitchItem(1, 4, t("Washa spika unaporekodi", "Turn on speaker when recording"), t("Imezimwa — simu haitajiweka spika yenyewe; muuzaji ndiye ataamua. Washa tu ukitaka spika iwashwe moja kwa moja.", "Off — the phone won't force speaker; the user decides. Turn on only if you want speaker forced automatically."), "rec_speaker", false) }
         item { SwitchItem(2, 4, t("Ongeza sauti ya mteja (bila spika)", "Boost caller audio (no speaker)"), t("Hupandisha sauti ya mazungumzo hadi juu wakati wa kurekodi ili sauti ya mteja inaswe vizuri hata bila kuwasha spika; hurudishwa simu ikiisha.", "Raises in-call volume to max while recording so the other party is captured clearly even without speaker; restored when the call ends."), "rec_boost", true) }
         item { SwitchItem(3, 4, t("Rekodi kimya kimya", "Record silently"), t("Ficha alama zote za kurekodi kwenye simu hii: arifa, kiashiria cha ‘REC’ na ujumbe. (Android yenyewe huonyesha nukta ya kijani maikrofoni inapotumika — hiyo haiwezi kuondolewa na app yoyote.)", "Hide all recording indicators on this phone: the notification, the ‘REC’ badge and messages. (Android itself shows a green mic dot while the mic is in use — no app can remove that.)"), "rec_silent", false) }
-        item { SectionTitle(t("Rekodi (${list.size})", "Recordings (${list.size})")) }
-        if (list.isEmpty()) item { Text(t("Bado hakuna rekodi.", "No recordings yet."), modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (office) item {
+            SectionTitle("Mac Ofisi")
+            InfoCard(t("Simu hii haihifadhi rekodi. Kila rekodi inatumwa Mac Ofisi, kisha inafutwa hapa papo hapo.", "This phone keeps no recordings. Each one is sent to Mac Ofisi, then deleted here.") + "\n" +
+                (if (waiting.isEmpty()) t("Hakuna inayosubiri kutumwa ✓", "Nothing waiting to be sent ✓")
+                else t("Zinazosubiri mtandao: ${waiting.size}", "Waiting for network: ${waiting.size}")), Icons.Filled.FiberManualRecord)
+        }
+        if (!office) item { SectionTitle(t("Rekodi (${list.size})", "Recordings (${list.size})")) }
+        if (!office && list.isEmpty()) item { Text(t("Bado hakuna rekodi.", "No recordings yet."), modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(list.size) { i ->
             val r = list[i]
             GroupItem(i, list.size) {

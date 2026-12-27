@@ -43,7 +43,19 @@ object Recorder {
     val startedAt = MutableStateFlow(0L)
     private var mr: MediaRecorder? = null
     private var pfd: ParcelFileDescriptor? = null
-    private var uri: Uri? = null
+    private var out: Out? = null
+
+    /** Mahali rekodi inapoandikwa: folda ya simu (uri), au sehemu ya siri ya kusubiri kutumwa Mac Ofisi (file). */
+    private class Out(val uri: Uri?, val file: java.io.File?) {
+        fun open(ctx: Context): ParcelFileDescriptor? = if (file != null) ParcelFileDescriptor.open(file,
+            ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
+            else ctx.contentResolver.openFileDescriptor(uri!!, "w")
+        fun drop(ctx: Context) { try { if (file != null) file.delete() else ctx.contentResolver.delete(uri!!, null, null) } catch (_: Exception) { } }
+        fun keep(ctx: Context) { try {
+            if (file != null) Outbox.commit(file)
+            else ctx.contentResolver.update(uri!!, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+        } catch (_: Exception) { } }
+    }
     private var am: AudioManager? = null
     private var prevVol = -1
     private var pcm: PcmRec? = null   // njia ya kurekodi yenye gain (kuongeza nguvu ya sauti)
@@ -131,23 +143,25 @@ object Recorder {
         try { mr?.stop() } catch (_: Exception) { }
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
-        uri?.let { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) { } }
-        pcm = null; mr = null; pfd = null; uri = null
+        out?.drop(ctx)
+        pcm = null; mr = null; pfd = null; out = null
     }
 
     /** Gain (nguvu ya sauti) inayowekwa wakati wa kurekodi; 1 = kawaida. */
     private fun gainFactor(): Float = Prefs.int("rec_gain", 5).coerceIn(1, 12).toFloat()
 
-    private fun newEntry(ctx: Context): Uri? {
+    private fun newEntry(ctx: Context): Out? {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val clean = who.filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(' ', '_').take(30).ifBlank { "simu" }
+        val name = "MacCall_${clean}_$stamp.m4a"
+        if (Outbox.on(ctx)) return Out(null, Outbox.part(ctx, name))
         val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, "MacCall_${clean}_$stamp.m4a")
+            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
             put(MediaStore.Audio.Media.RELATIVE_PATH, folder())
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
-        return try { ctx.contentResolver.insert(collection(), values) } catch (_: Exception) { null }
+        return try { ctx.contentResolver.insert(collection(), values)?.let { Out(it, null) } } catch (_: Exception) { null }
     }
 
     // Njia kuu: AudioRecord + AAC yenye gain (hukuza sauti ya mteja). Ikishindikana, hurudi MediaRecorder ya kawaida.
@@ -160,16 +174,16 @@ object Recorder {
         val u = newEntry(ctx) ?: return false
         var fd: ParcelFileDescriptor? = null
         return try {
-            fd = ctx.contentResolver.openFileDescriptor(u, "w") ?: throw IllegalStateException("fd")
+            fd = u.open(ctx) ?: throw IllegalStateException("fd")
             val p = PcmRec(fd.fileDescriptor, source, gainFactor())
             if (!p.start()) throw IllegalStateException("pcm")
-            pcm = p; pfd = fd; uri = u
+            pcm = p; pfd = fd; out = u
             active.value = true
             true
         } catch (_: Exception) {
             try { pcm?.stop() } catch (_: Exception) { }; pcm = null
             try { fd?.close() } catch (_: Exception) { }
-            try { ctx.contentResolver.delete(u, null, null) } catch (_: Exception) { }
+            u.drop(ctx)
             false
         }
     }
@@ -179,7 +193,7 @@ object Recorder {
         var fd: ParcelFileDescriptor? = null
         var r: MediaRecorder? = null
         return try {
-            fd = ctx.contentResolver.openFileDescriptor(u, "w") ?: throw IllegalStateException("fd")
+            fd = u.open(ctx) ?: throw IllegalStateException("fd")
             r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(ctx) else @Suppress("DEPRECATION") MediaRecorder()
             r.setAudioSource(source)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -189,13 +203,13 @@ object Recorder {
             r.setOutputFile(fd.fileDescriptor)
             r.prepare()
             r.start()
-            mr = r; pfd = fd; uri = u
+            mr = r; pfd = fd; out = u
             active.value = true
             true
         } catch (_: Exception) {
             try { r?.release() } catch (_: Exception) { }
             try { fd?.close() } catch (_: Exception) { }
-            try { ctx.contentResolver.delete(u, null, null) } catch (_: Exception) { }
+            u.drop(ctx)
             false
         }
     }
@@ -210,18 +224,14 @@ object Recorder {
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
         pcm = null
-        val u = uri
-        if (u != null) {
-            try {
-                if (ok) ctx.contentResolver.update(u, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-                else ctx.contentResolver.delete(u, null, null)
-            } catch (_: Exception) { }
-        }
-        mr = null; pfd = null; uri = null
+        val office = out?.file != null
+        out?.let { if (ok) it.keep(ctx) else it.drop(ctx) }
+        mr = null; pfd = null; out = null
         active.value = false
         restoreVoice()
         try { ctx.stopService(Intent(ctx, RecordService::class.java)) } catch (_: Exception) { }
-        if (ok && !Prefs.bool("rec_silent")) Toast.makeText(ctx, t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
+        if (ok && !Prefs.bool("rec_silent")) Toast.makeText(ctx, if (office) t("Rekodi itatumwa Mac Ofisi", "Recording will be sent to Mac Ofisi")
+            else t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
     }
 
     fun list(ctx: Context): List<Recording> {
