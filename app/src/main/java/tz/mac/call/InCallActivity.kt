@@ -97,7 +97,7 @@ class InCallActivity : ComponentActivity() {
         if (!Recorder.a11yOn(this)) Toast.makeText(this, t("Kidokezo: washa Mac-Call kwenye Ufikivu (Mipangilio > Rekodi za simu) ili sauti irekodiwe.",
             "Tip: enable Mac-Call in Accessibility (Settings > Call recordings) so audio is captured."), Toast.LENGTH_LONG).show()
         val n = CallManager.primary()?.number()
-        val who = Repo.lookup(this, n)?.name ?: n ?: ""
+        val who = PosBridge.nameOf(this, n) ?: n ?: ""
         if (Prefs.bool("rec_speaker", false) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
             CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
         try {
@@ -385,12 +385,18 @@ fun CallerBlock(call: Call, compact: Boolean, state: Int) {
     val data by produceState<CallerData?>(null, number, priv) {
         value = if (priv) null else withContext(Dispatchers.IO) { loadCaller(ctx, number) }
     }
+    // Mteja wa Mac-POS: kwanza kilichohifadhiwa kwenye simu (papo hapo), kisha deni la sasa hivi kutoka seva
+    val pos by produceState<PosClient?>(null, number, priv) {
+        if (priv || number == null) { value = null; return@produceState }
+        value = withContext(Dispatchers.IO) { PosBridge.find(ctx, number) }
+        withContext(Dispatchers.IO) { PosBridge.fresh(ctx, number) }?.let { value = it }
+    }
     val d = data
     val name = when {
         conf -> t("Simu ya kikundi", "Conference call") + " (${call.children.size})"
         priv -> PrivateBridge.LABEL
         hidden -> t("Namba iliyofichwa", "Private number")
-        else -> d?.hit?.name ?: Fmt.number(number ?: "")
+        else -> d?.hit?.name ?: pos?.name ?: Fmt.number(number ?: "")
     }
     val showId = Prefs.bool("caller_id", true)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -399,7 +405,8 @@ fun CallerBlock(call: Call, compact: Boolean, state: Int) {
             Spacer(Modifier.height(16.dp))
         }
         Text(name, color = W, fontSize = if (name.length > 18) 26.sp else 32.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (!priv && d?.hit != null && number != null) Text(Fmt.number(number), color = W70, fontSize = 16.sp)
+        if (!priv && !hidden && !conf) pos?.let { PosCard(it, d?.hit?.name, answered) }
+        if (!priv && (d?.hit != null || pos != null) && number != null) Text(Fmt.number(number), color = W70, fontSize = 16.sp)
         if (showId && !hidden && !conf && d != null) {
             d.loc?.let { l ->
                 Spacer(Modifier.height(4.dp))
@@ -421,6 +428,22 @@ fun CallerBlock(call: Call, compact: Boolean, state: Int) {
             Spacer(Modifier.height(16.dp))
             HistoryCard(d)
         }
+    }
+}
+
+/** Mteja wa Mac-POS: deni lake, chini ya jina. Likizimwa kwenye Mipangilio, linaonekana baada ya kupokea tu. */
+@Composable
+fun PosCard(p: PosClient, contactName: String?, answered: Boolean) {
+    val show = answered || Prefs.bool("pos_debt", true)
+    val owes = p.debt > 0
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+        if (show) Surface(color = if (owes) Color(0xFFFFE2A8) else Color(0xFFC9F7D8), shape = RoundedCornerShape(16.dp)) {
+            Text(PosBridge.debtText(p), color = if (owes) Color(0xFF5A3600) else Color(0xFF0B4D26), fontWeight = FontWeight.Bold,
+                fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+        Spacer(Modifier.height(5.dp))
+        val other = if (contactName != null && !contactName.equals(p.name, true)) ": " + p.name else ""
+        Text(t("Mteja wa Mac-POS", "Mac-POS customer") + other, color = W70, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -646,7 +669,7 @@ fun WaitingBanner(ring: Call, active: Call, act: InCallActivity) {
     val privW = remember(n) { PrivateBridge.isPrivate(ctx, n) }
     val name by produceState(if (privW) PrivateBridge.LABEL else n?.let { Fmt.number(it) } ?: t("Namba iliyofichwa", "Private number"), n) {
         if (privW) return@produceState
-        withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it }
+        withContext(Dispatchers.IO) { PosBridge.nameOf(ctx, n) }?.let { value = it }
     }
     Surface(color = W, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Column(Modifier.padding(14.dp)) {
@@ -670,7 +693,7 @@ fun HeldStrip(held: Call) {
     val n = held.number()
     val privH = remember(n) { PrivateBridge.isPrivate(ctx, n) }
     val name by produceState(if (privH) PrivateBridge.LABEL else n?.let { Fmt.number(it) } ?: "", n) {
-        if (!privH) withContext(Dispatchers.IO) { Repo.lookup(ctx, n)?.name }?.let { value = it }
+        if (!privH) withContext(Dispatchers.IO) { PosBridge.nameOf(ctx, n) }?.let { value = it }
     }
     Surface(color = Glass, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { held.unhold() }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

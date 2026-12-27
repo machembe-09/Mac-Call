@@ -227,8 +227,9 @@ fun CallerIdPage(nav: Nav) {
     }
     PageScaffold(t("Kitambulisho cha mpigaji na spam", "Caller ID & spam"), { nav.pop() }) {
         item { SectionTitle(t("Kitambulisho", "Caller ID")) }
-        item { SwitchItem(0, 2, t("Onyesha mtandao na mahali", "Show network & location"), t("Mtandao (Vodacom, Airtel, Yas, Halotel, TTCL…), nchi, na Mkoa/Wilaya/Kijiji ulichohifadhi au kilicho kwenye anwani", "Network, country and saved location"), "caller_id", true) }
-        item { SwitchItem(1, 2, t("Onyesha ujumbe na simu ya mwisho", "Show last message & call"), t("Chini ya jina la anayepiga", "Below the caller's name"), "history_on_call", true) }
+        item { SwitchItem(0, 3, t("Onyesha mtandao na mahali", "Show network & location"), t("Mtandao (Vodacom, Airtel, Yas, Halotel, TTCL…), nchi, na Mkoa/Wilaya/Kijiji ulichohifadhi au kilicho kwenye anwani", "Network, country and saved location"), "caller_id", true) }
+        item { SwitchItem(1, 3, t("Onyesha ujumbe na simu ya mwisho", "Show last message & call"), t("Chini ya jina la anayepiga", "Below the caller's name"), "history_on_call", true) }
+        item { SwitchItem(2, 3, t("Onyesha deni la mteja simu inapoita", "Show customer debt while ringing"), t("Mteja wa Mac-POS. Ukizima, deni litaonekana baada ya kupokea simu tu. Inahitaji Mac - SMS iliyoingia kwenye akaunti ya Mac-POS", "Mac-POS customers. When off, debt shows only after answering. Needs Mac - SMS signed in to Mac-POS"), "pos_debt", true) }
         item { SectionTitle("Spam") }
         item { SwitchItem(0, 4, t("Chuja simu za spam", "Filter spam calls"), t("Namba ulizoripoti kama spam hazitaita kabisa", "Reported numbers won't ring"), "spam_filter", true) }
         item { SwitchItem(1, 4, t("Tambua spam kiotomatiki", "Auto-detect spam"), t("Namba isiyo kwenye anwani iliyokupigia mara 3+ ndani ya saa 24 bila kupokelewa inawekwa alama ya SPAM", "Unknown numbers calling 3+ times in 24h get flagged"), "spam_auto", true) }

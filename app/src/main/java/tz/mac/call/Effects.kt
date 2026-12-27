@@ -69,7 +69,7 @@ object Effects {
     } catch (_: Exception) { false }
 
     private fun announce(ctx: Context, number: String?) {
-        val name = Repo.lookup(ctx, number)?.name
+        val name = PosBridge.nameOf(ctx, number)
             ?: number?.filter { it.isDigit() }?.toCharArray()?.joinToString(" ")
             ?: t("namba iliyofichwa", "a private number")
         val text = t("Simu kutoka kwa $name", "Call from $name")

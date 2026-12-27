@@ -52,7 +52,7 @@ object Notifier {
 
     private fun nameOf(ctx: Context, number: String?): String =
         if (PrivateBridge.isPrivate(ctx, number)) PrivateBridge.LABEL
-        else Repo.lookup(ctx, number)?.name ?: number ?: t("Namba iliyofichwa", "Private number")
+        else PosBridge.nameOf(ctx, number) ?: number ?: t("Namba iliyofichwa", "Private number")
 
     fun incoming(ctx: Context, call: Call) {
         val number = call.number()
@@ -60,6 +60,7 @@ object Notifier {
         val spam = Prefs.isSpam(number)
         val info = if (spam) t("⚠ Inashukiwa kuwa SPAM", "⚠ Suspected SPAM") else
             (Prefs.location(number)?.text()?.takeIf { it.isNotBlank() } ?: NumberInfo.lookup(number).line())
+        val pos = if (spam || !Prefs.bool("pos_debt", true)) null else PosBridge.find(ctx, number)
         val full = act(ctx, 1, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
         val answer = act(ctx, 2, Intent(ctx, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("action", "answer"))
         val decline = bc(ctx, 3, CallActionReceiver.DECLINE)
@@ -82,7 +83,7 @@ object Notifier {
         fun base() = NotificationCompat.Builder(ctx, CH_IN)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(name)
-            .setContentText(info.ifBlank { t("Simu inaingia", "Incoming call") })
+            .setContentText((pos?.let { PosBridge.debtText(it) } ?: info).ifBlank { t("Simu inaingia", "Incoming call") })
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)

@@ -79,7 +79,11 @@ fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
             Actions.reload()
         }
     }
-    val title = contact?.name ?: if (main.isBlank()) t("Namba iliyofichwa", "Private number") else Fmt.number(main)
+    val pos by produceState<PosClient?>(null, main) {
+        value = withContext(Dispatchers.IO) { PosBridge.find(ctx, main) }
+        withContext(Dispatchers.IO) { PosBridge.fresh(ctx, main) }?.let { value = it }
+    }
+    val title = contact?.name ?: pos?.name ?: if (main.isBlank()) t("Namba iliyofichwa", "Private number") else Fmt.number(main)
     val info = remember(main) { NumberInfo.lookup(main).line() }
 
     Scaffold(
@@ -104,7 +108,9 @@ fun DetailScreen(nav: Nav, number: String?, contactId: Long?) {
                     Avatar(title, contact?.photo, 104.dp, spam)
                     Spacer(Modifier.height(12.dp))
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    if (contact != null && main.isNotBlank()) Text(Fmt.number(main), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    pos?.let { Text(t("Mac-POS: ", "Mac-POS: ") + PosBridge.debtText(it), fontWeight = FontWeight.SemiBold,
+                        color = if (it.debt > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
+                    if ((contact != null || pos != null) && main.isNotBlank()) Text(Fmt.number(main), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clip16().clickable { copyNumber(ctx, clip, main) }.padding(horizontal = 6.dp, vertical = 2.dp))
                     if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val loc = saved ?: address

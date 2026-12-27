@@ -27,7 +27,7 @@ object Screening {
         if (hidden || number.isNullOrBlank()) return Prefs.bool("block_private")
         if (Prefs.bool("spam_filter", true) && Prefs.isSpam(number)) return true
         if (Prefs.key(number) in Prefs.set("blocked_local")) return true
-        if (Prefs.bool("block_unknown") && Repo.lookup(ctx, number) == null) return true
+        if (Prefs.bool("block_unknown") && PosBridge.nameOf(ctx, number) == null) return true
         return false
     }
 }

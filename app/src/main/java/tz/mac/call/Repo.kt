@@ -59,6 +59,9 @@ object Repo {
             priv.forEach { k -> PrivateBridge.deleteFromSystemLog(ctx, k) }
             out.retainAll { Prefs.key(it.number) !in priv }
         }
+        // Namba isiyo kwenye anwani za simu: tumia jina la mteja lililoandikwa kwenye Mac-POS
+        val pos = PosBridge.names(ctx, out.filter { it.name == null }.map { it.number })
+        if (pos.isNotEmpty()) for (i in out.indices) { val it = out[i]; if (it.name == null) pos[Prefs.key(it.number)]?.let { n -> out[i] = it.copy(name = n) } }
         return out
     }
 

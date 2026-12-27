@@ -61,7 +61,7 @@ object Spam {
         return calls.asSequence()
             .filter { now - it.date < 86_400_000L && (it.type == Calls.MISSED_TYPE || it.type == Calls.REJECTED_TYPE) }
             .groupBy { Prefs.key(it.number) }
-            .filter { (k, l) -> k.length >= 6 && l.size >= 3 && !byKey.containsKey(k) && !Prefs.isNotSpam(k) }
+            .filter { (k, l) -> k.length >= 6 && l.size >= 3 && !byKey.containsKey(k) && l.all { it.name == null } && !Prefs.isNotSpam(k) }
             .keys
     }
 
@@ -306,7 +306,7 @@ fun CallMenu(nav: Nav, e: Entry, contact: Contact?, onDismiss: () -> Unit, onLoc
     val spam = Prefs.isSpam(n)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(contact?.name ?: Fmt.number(n).ifBlank { t("Namba iliyofichwa", "Private number") }) },
+        title = { Text(contact?.name ?: e.first.name ?: Fmt.number(n).ifBlank { t("Namba iliyofichwa", "Private number") }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (n.isNotBlank()) {

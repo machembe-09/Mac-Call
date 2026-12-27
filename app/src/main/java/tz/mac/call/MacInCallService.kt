@@ -37,7 +37,7 @@ class MacInCallService : InCallService() {
                 android.content.pm.PackageManager.PERMISSION_GRANTED) return
             val n = call.number()
             if (n != null && PrivateBridge.isPrivate(this, n)) return
-            val who = Repo.lookup(this, n)?.name ?: n ?: ""
+            val who = PosBridge.nameOf(this, n) ?: n ?: ""
             if (Prefs.bool("rec_speaker", false) && CallManager.audio.value?.route != CallAudioState.ROUTE_SPEAKER)
                 CallManager.setRoute(CallAudioState.ROUTE_SPEAKER)
             androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, RecordService::class.java).putExtra("who", who))
