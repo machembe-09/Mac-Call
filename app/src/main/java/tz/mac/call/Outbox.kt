@@ -45,6 +45,76 @@ object Outbox {
     fun dir(ctx: Context): File = File(ctx.noBackupFilesDir, "rec").apply { mkdirs() }
     fun part(ctx: Context, name: String): File = File(dir(ctx), "$name.part")
     fun files(ctx: Context): List<File> = dir(ctx).listFiles { f -> f.name.endsWith(".m4a") && f.length() > 0 }?.sortedBy { it.name.takeLast(19) } ?: emptyList()
+
+    // ---------- Rekodi ndefu: hukatwa vipande kabla ya kutumwa ----------
+    private const val HALF = 30 * 60_000L
+    private const val BIG = 45L * 1024 * 1024
+    private val failed = HashSet<String>()
+    @Volatile private var cutting = false
+
+    /** Zaidi ya saa 1 (au kubwa kuliko seva inavyokubali). Muda husomwa kwa faili kubwa tu. */
+    private fun isLong(f: File): Boolean = f.length() > MIN_LONG && f.name !in failed && (f.length() > BIG || duration(f) > 2 * HALF)
+    var MIN_LONG = 8L * 1024 * 1024
+
+    /** Zilizo tayari kutumwa. Ndefu zinakatwa kwanza, na zinarudi hapa zikiwa vipande. */
+    fun ready(ctx: Context): List<File> {
+        val (long, ok) = files(ctx).partition { isLong(it) }
+        if (long.isNotEmpty() && !cutting) {
+            cutting = true
+            val app = ctx.applicationContext
+            Thread {
+                try { long.forEach { f -> if (!split(app, f)) synchronized(failed) { failed.add(f.name) } } } finally { cutting = false }
+            }.start()
+        }
+        return ok
+    }
+
+    /** Hukata bila kubadilisha ubora wa sauti: saa 1+ = vipande 2 vya dakika 30+, saa 1.5+ = vitatu, n.k. */
+    fun split(ctx: Context, f: File): Boolean {
+        val durUs = duration(f) * 1000
+        val n = maxOf(2, (durUs / 1000 / HALF).toInt(), Math.ceil(f.length() / (BIG * 0.9)).toInt())
+        if (durUs <= 0) return false
+        val start = startOf(f); val each = durUs / n
+        val who = f.name.removeSuffix(".m4a").dropLast(16)
+        val fmt = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+        val parts = (0 until n).map { i -> part(ctx, "${who}_sehemu_${i + 1}_ya_${n}_${fmt.format(java.util.Date(start + each * i / 1000))}.m4a") }
+        val ex = android.media.MediaExtractor()
+        var mux: android.media.MediaMuxer? = null
+        try {
+            ex.setDataSource(f.path)
+            val t = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+            ex.selectTrack(t)
+            val format = ex.getTrackFormat(t)
+            val buf = java.nio.ByteBuffer.allocate(256 * 1024)
+            val info = android.media.MediaCodec.BufferInfo()
+            var i = -1; var track = 0; var base = 0L
+            while (true) {
+                val size = ex.readSampleData(buf, 0)
+                if (size < 0) break
+                val ts = ex.sampleTime
+                val k = (ts / each).toInt().coerceIn(0, n - 1)
+                if (k > i) {
+                    mux?.let { it.stop(); it.release() }
+                    i = k; base = ts
+                    mux = android.media.MediaMuxer(parts[i].path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                    track = mux.addTrack(format); mux.start()
+                }
+                info.set(0, size, ts - base, android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                mux!!.writeSampleData(track, buf, info)
+                ex.advance()
+            }
+            mux?.let { it.stop(); it.release() }; mux = null
+            // Hakikisha hakuna kilichopotea kabla ya kufuta rekodi nzima
+            val total = parts.sumOf { duration(it) } * 1000
+            if (parts.any { !it.exists() || it.length() <= 0 } || total < durUs - n * 1_000_000L) { parts.forEach { it.delete() }; return false }
+            if (!parts.all { commit(it) }) return false
+            return f.delete()
+        } catch (_: Exception) {
+            try { mux?.release() } catch (_: Exception) { }
+            parts.forEach { it.delete() }
+            return false
+        } finally { try { ex.release() } catch (_: Exception) { } }
+    }
     fun commit(f: File): Boolean = f.renameTo(File(f.parentFile, f.name.removeSuffix(".part")))
 
     /** Vipande vilivyoachwa simu ikizimika katikati ya kurekodi (haviwezi kusikilizwa). */
@@ -89,7 +159,7 @@ class RecProvider : ContentProvider() {
         if (!allowed(ctx)) return null
         Prefs.init(ctx)
         val out = MatrixCursor(arrayOf("name", "at", "dur", "size"))
-        Outbox.files(ctx).take(8).forEach { out.addRow(arrayOf<Any>(it.name, Outbox.startOf(it), Outbox.duration(it), it.length())) }
+        Outbox.ready(ctx).take(8).forEach { out.addRow(arrayOf<Any>(it.name, Outbox.startOf(it), Outbox.duration(it), it.length())) }
         RecCleaner.maybe(ctx)
         return out
     }
