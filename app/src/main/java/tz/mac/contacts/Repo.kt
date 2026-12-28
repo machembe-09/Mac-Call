@@ -1,6 +1,5 @@
 package tz.mac.contacts
 
-import android.accounts.Account
 import android.content.ContentProviderOperation
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -25,6 +24,7 @@ import java.text.Collator
 import java.util.Locale
 
 data class Acc(val name: String?, val type: String?) {
+    fun android() = android.accounts.Account(name ?: "", type ?: "")
     val google get() = type == GOOGLE
     val sim get() = type?.contains("sim", true) == true
     companion object { const val GOOGLE = "com.google" }
@@ -151,10 +151,10 @@ object Repo {
             .each { s.add(Acc(it.getString(0), it.getString(1))) } } catch (_: Exception) { }
         return s.filter { it.google }
     }
-    fun syncOn(a: Acc): Boolean = try { ContentResolver.getMasterSyncAutomatically() && ContentResolver.getSyncAutomatically(Account(a.name, a.type), ContactsContract.AUTHORITY) } catch (_: Exception) { true }
+    fun syncOn(a: Acc): Boolean = try { ContentResolver.getMasterSyncAutomatically() && ContentResolver.getSyncAutomatically(a.android(), ContactsContract.AUTHORITY) } catch (_: Exception) { true }
     fun sync(a: Acc?) {
         if (a == null || !a.google) return
-        try { ContentResolver.requestSync(Account(a.name, a.type), ContactsContract.AUTHORITY, Bundle().apply {
+        try { ContentResolver.requestSync(a.android(), ContactsContract.AUTHORITY, Bundle().apply {
             putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true); putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true) }) } catch (_: Exception) { }
     }
 

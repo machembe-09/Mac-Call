@@ -147,7 +147,7 @@ fun shareFile(c: Context, f: java.io.File) { val u = androidx.core.content.FileP
         val n = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME); val ty = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_TYPE)
         if (n != null && ty != null) { val a = Acc(n, ty); Prefs.setAccount(a); Repo.sync(a); toast(c, t("Namba mpya zitahifadhiwa kwenye $n", "New contacts will be saved to $n")); done(a) }
     }
-    return { try { l.launch(android.accounts.AccountManager.newChooseAccountIntent(Prefs.account.value?.takeIf { it.google }?.let { android.accounts.Account(it.name, it.type) }, null, arrayOf(Acc.GOOGLE), null, null, null, null)) } catch (_: Exception) { toast(c, t("Google haipo kwenye simu hii.", "Google is not available on this phone.")) } }
+    return { try { l.launch(android.accounts.AccountManager.newChooseAccountIntent(Prefs.account.value?.takeIf { it.google }?.let { it.android() }, null, arrayOf(Acc.GOOGLE), null, null, null, null)) } catch (_: Exception) { toast(c, t("Google haipo kwenye simu hii.", "Google is not available on this phone.")) } }
 }
 
 /** Hutoa akaunti ya Google; ikiwa haijachaguliwa, humwuliza mtumiaji kisha huendelea. */
