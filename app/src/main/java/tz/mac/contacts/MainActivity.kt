@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge(); check(); if (b == null) route(intent)
+        super.onCreate(b); enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)); check(); if (b == null) route(intent)
         setContent { MacTheme { if (ok.value) Root() else Welcome(::ask) } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }

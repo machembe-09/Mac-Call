@@ -2,7 +2,7 @@
 # Majaribio ya Mac-Contacts kwenye emulator kwa watu wa mfano.
 P=tz.mac.contacts; n=0; FAIL=0
 shot() { sleep "${2:-2}"; n=$((n+1)); adb exec-out screencap -p > s.png; convert s.png -resize 360x -quality 60 s.jpg; echo "@@SHOT $n-$1 $(base64 -w0 s.jpg)"; }
-cq() { adb shell content query --uri "$1" --projection "$2" ${3:+--where "$3"}; }
+cq() { if [ -n "$3" ]; then adb shell "content query --uri $1 --projection $2 --where \"$3\""; else adb shell "content query --uri $1 --projection $2"; fi; }
 cnt() { cq "$@" | grep -c '^Row'; }
 is() { if [ "$2" == "$3" ]; then echo "@@OK $1 ($2)"; else echo "@@KOSA $1: $2, ilitakiwa $3"; FAIL=1; fi; }
 B() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml | python3 -c "
@@ -22,10 +22,10 @@ for x in "Asha Juma:0712000001" "Baraka Mushi:0713000002" "Baraka Mushi:+2557130
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot orodha 6
 is "watu wote" "$(cnt $RC _id 'deleted=0')" 25
 # mtu mpya kutoka app nyingine
-adb shell "am start -n $P/.MainActivity -a android.intent.action.INSERT -t vnd.android.cursor.dir/raw_contact --es phone 0789123456 --es name 'Aaa\ Jaribio'"; shot fomu 4
+adb shell "am start -n $P/.MainActivity -a android.intent.action.INSERT -t vnd.android.cursor.dir/raw_contact --es phone 0789123456 --es name 'AaaJaribio'"; shot fomu 4
 tap "Kuzaliwa"; tap "Hifadhi" 4; shot baada 1
 is "mtu mpya" "$(cnt $D _id "data1='0789123456'")" 1
-adb shell am start -n $P/.MainActivity; sleep 2; tap "Aaa Jaribio" 3; shot mtu 1
+adb shell am start -n $P/.MainActivity; sleep 2; tap "AaaJaribio" 3; shot mtu 1
 tap "Hariri" 3; tap "Namba" 1; adb shell input text 0700111222; shot hariri 1; tap "Hifadhi" 4
 is "namba ya pili" "$(cnt $D _id "data1='0700111222'")" 1; is "ya kwanza imebaki" "$(cnt $D _id "data1='0789123456'")" 1
 tap "Zaidi"; tap "Futa"; tap "Futa" 4; is "amefutwa" "$(cnt $D _id "data1='0789123456'")" 0

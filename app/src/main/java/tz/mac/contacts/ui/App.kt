@@ -39,6 +39,9 @@ import tz.mac.contacts.*
 @Composable fun Root() {
     val c = LocalContext.current
     BackHandler(Nav.stack.size > 1) { Nav.pop() }
+    // Alama za saa na betri: nyeupe juu ya picha ya mtu na kwenye giza
+    val light = MaterialTheme.colorScheme.background.luminance() > .5f && Nav.stack.last() !is Person; val view = LocalView.current
+    SideEffect { (c as? android.app.Activity)?.window?.let { androidx.core.view.WindowInsetsControllerCompat(it, view).isAppearanceLightStatusBars = light } }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Store.reload(c); if (Prefs.account.value == null) Repo.accounts(c).firstOrNull()?.let { withContext(Dispatchers.Main) { Prefs.setAccount(it) } } } }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         AnimatedContent(Nav.stack.last(), transitionSpec = { (fadeIn() + slideInHorizontally { it / 12 }) togetherWith fadeOut() }, label = "skrini") { s ->
