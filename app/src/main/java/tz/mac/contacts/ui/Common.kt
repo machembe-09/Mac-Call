@@ -58,7 +58,10 @@ object Nav {
     var pick = mutableStateOf(Pick.NONE)
     var onPick: (Uri) -> Unit = {}
     fun go(s: Scr) { stack.add(s) }
-    fun pop() { if (stack.size > 1) stack.removeAt(stack.size - 1) }
+    /** Ikiwa app nyingine ndiyo iliyofungua skrini hii, kurudi kunarudi kwenye app hiyo. */
+    var exit: (() -> Unit)? = null
+    var owner: Any? = null
+    fun pop() { val x = exit; if (x != null && stack.size == 2) x() else if (stack.size > 1) stack.removeAt(stack.size - 1) }
     fun reset(vararg s: Scr) { stack.clear(); stack.add(Home); s.forEach { stack.add(it) } }
 }
 
@@ -113,7 +116,7 @@ fun shareFile(c: Context, f: java.io.File) { val u = androidx.core.content.FileP
     }
 }
 @Composable fun Card_(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Surface(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) { Column(content = content) }
+    Surface(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) { Column(content = content) }
 @Composable fun Head(s: String, action: String? = null, on: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 14.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(s, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); if (action != null) TextButton(onClick = on) { Text(action) } }
 @Composable fun Line(icon: ImageVector, title: String, sub: String? = null, color: Color = MaterialTheme.colorScheme.primary, end: @Composable (() -> Unit)? = null, on: (() -> Unit)? = null) =

@@ -48,7 +48,7 @@ object Vcf {
                 "BEGIN" -> if (v.trim().equals("VCARD", true)) { fn = ""; n = ""; org = ""; title = ""; f = ArrayList(); photo = null; on = true }
                 "FN" -> fn = un(v)
                 "N" -> { val p = parts(); n = listOf(p.getOrElse(3) { "" }, p.getOrElse(1) { "" }, p.getOrElse(2) { "" }, p.getOrElse(0) { "" }, p.getOrElse(4) { "" }).filter { it.isNotBlank() }.joinToString(" ") }
-                "TEL" -> un(v).removePrefix("tel:").takeIf { it.isNotBlank() }?.let { f.add(Field(null, K.PHONE, it, when { par.contains("WORK") -> Phone.TYPE_WORK; par.contains("HOME") -> Phone.TYPE_HOME; else -> Phone.TYPE_MOBILE })) }
+                "TEL" -> un(v).removePrefix("tel:").let { if (it.all { ch -> ch.isDigit() || ch in "+ -().\u00A0" }) it.filter { ch -> ch.isDigit() || ch == '+' } else it }.takeIf { it.isNotBlank() }?.let { f.add(Field(null, K.PHONE, it, when { par.contains("WORK") -> Phone.TYPE_WORK; par.contains("HOME") -> Phone.TYPE_HOME; else -> Phone.TYPE_MOBILE })) }
                 "EMAIL" -> un(v).takeIf { it.isNotBlank() }?.let { f.add(Field(null, K.EMAIL, it, if (par.contains("WORK")) Email.TYPE_WORK else Email.TYPE_HOME)) }
                 "ADR" -> parts().filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() }?.let { f.add(Field(null, K.ADDRESS, it, if (par.contains("WORK")) StructuredPostal.TYPE_WORK else StructuredPostal.TYPE_HOME)) }
                 "ORG" -> org = parts().filter { it.isNotBlank() }.joinToString(", ")

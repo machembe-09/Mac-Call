@@ -51,19 +51,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b); enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)); check(); if (b == null) route(intent)
         setContent { MacTheme { if (ok.value) Root() else Welcome(::ask) } }
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
-    override fun onResume() { super.onResume(); check() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); route(i) }
+    override fun onResume() { super.onResume(); check(); if (Nav.owner !== this) route(intent) }
     override fun onDestroy() { try { contentResolver.unregisterContentObserver(obs) } catch (_: Exception) { }; super.onDestroy() }
 
     /** Maombi kutoka Mac-Call, Mac - SMS na app nyingine. */
     private fun route(i: Intent) {
-        Nav.pick.value = Pick.NONE; Nav.reset(); val u = i.data; val type = i.type ?: u?.let { try { contentResolver.getType(it) } catch (_: Exception) { null } } ?: ""
+        Nav.owner = this; Nav.exit = null; Nav.pick.value = Pick.NONE; Nav.reset(); val u = i.data; val type = i.type ?: u?.let { try { contentResolver.getType(it) } catch (_: Exception) { null } } ?: ""
         when (i.action) {
-            Intent.ACTION_INSERT -> Nav.go(Form(name = i.getStringExtra(ContactsContract.Intents.Insert.NAME) ?: "", phone = i.getStringExtra(ContactsContract.Intents.Insert.PHONE) ?: "", email = i.getStringExtra(ContactsContract.Intents.Insert.EMAIL) ?: ""))
+            Intent.ACTION_INSERT -> { Nav.exit = { setResult(Activity.RESULT_OK); finish() }; Nav.go(Form(name = i.getStringExtra(ContactsContract.Intents.Insert.NAME) ?: "", phone = i.getStringExtra(ContactsContract.Intents.Insert.PHONE) ?: "", email = i.getStringExtra(ContactsContract.Intents.Insert.EMAIL) ?: "")) }
             Intent.ACTION_PICK, Intent.ACTION_GET_CONTENT -> { Nav.pick.value = if (type.contains("phone")) Pick.PHONE else Pick.CONTACT
                 Nav.onPick = { r -> setResult(Activity.RESULT_OK, Intent().setData(r).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); finish() } }
             Intent.ACTION_VIEW, Intent.ACTION_EDIT -> if (u != null) { if (type.contains("vcard")) { if (granted()) { Thread { Store.reload(applicationContext); main.post { importFrom(this, u) } }.start() } }
-                else if (granted() && !type.contains(".dir/")) Repo.idFrom(this, u)?.let { if (i.action == Intent.ACTION_EDIT) { Nav.go(Person(it)); Nav.go(Form(it)) } else Nav.go(Person(it)) } }
+                else if (granted() && !type.contains(".dir/")) Repo.idFrom(this, u)?.let { Nav.exit = { setResult(Activity.RESULT_OK); finish() }; if (i.action == Intent.ACTION_EDIT) { Nav.go(Person(it)); Nav.go(Form(it)) } else Nav.go(Person(it)) } }
             else -> when (i.getStringExtra("open")) { "bday" -> Nav.go(Bdays); "biz" -> Nav.tab.intValue = 2 }
         }
     }

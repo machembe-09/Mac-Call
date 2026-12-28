@@ -18,7 +18,7 @@ add() { adb shell "content insert --uri $RC --bind account_type:n: --bind accoun
 adb logcat -c; adb install -r Mac-Contacts.apk
 adb shell am start -n $P/.MainActivity; shot karibu 5
 for p in READ_CONTACTS WRITE_CONTACTS CALL_PHONE POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p; done
-for x in "Asha Juma:0712000001" "Baraka Mushi:0713000002" "Baraka Mushi:+255713000002" "Christina Peter:0754000003" "Daudi Ally:0765000004" "Esther Komba:0688000005" "Fatuma Said:0655000006" "Godfrey Mwita:0744000007" "Halima Omari:0622000008" "Issa Bakari:0711000009" "Juma Kassim:0717000010" "Khadija Seif:0718000011" "Lucas Mbwana:0719000012" "Mariam Hassan:0715000013" "Neema Joseph:0716000014" "Omari Salum:0714000015" "Paulo Mrema:0757000016" "Rehema Issa:0758000017" "Salma Yusuf:0759000018" "Tumaini Lema:0767000019" "Upendo Massawe:0768000020" "Victor Swai:0769000021" "Winfrida John:0682000022" "Yusuf Khamis:0683000023" "Zainabu Rashid:0684000024"; do add "${x%%:*}" "${x##*:}"; done
+for x in "Asha Juma:0712000001" "Baraka Mushi:0713000002" "Shemeji Duka:+255713000002" "Christina Peter:0754000003" "Daudi Ally:0765000004" "Esther Komba:0688000005" "Fatuma Said:0655000006" "Godfrey Mwita:0744000007" "Halima Omari:0622000008" "Issa Bakari:0711000009" "Juma Kassim:0717000010" "Khadija Seif:0718000011" "Lucas Mbwana:0719000012" "Mariam Hassan:0715000013" "Neema Joseph:0716000014" "Omari Salum:0714000015" "Paulo Mrema:0757000016" "Rehema Issa:0758000017" "Salma Yusuf:0759000018" "Tumaini Lema:0767000019" "Upendo Massawe:0768000020" "Victor Swai:0769000021" "Winfrida John:0682000022" "Yusuf Khamis:0683000023" "Zainabu Rashid:0684000024"; do add "${x%%:*}" "${x##*:}"; done
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot orodha 6
 is "watu wote" "$(cnt $RC _id 'deleted=0')" 25
 # mtu mpya kutoka app nyingine
@@ -31,12 +31,25 @@ is "namba ya pili" "$(cnt $D _id "data1='0700111222'")" 1; is "ya kwanza imebaki
 tap "Zaidi"; tap "Futa"; tap "Futa" 4; is "amefutwa" "$(cnt $D _id "data1='0789123456'")" 0
 tap "Zana" 2; shot zana 2; tap "Pipa" 2; shot pipa 1; tap "Rudisha" 4; is "amerudishwa" "$(cnt $D _id "data1='0789123456'")" 1; is "namba zote mbili" "$(cnt $D _id "data1='0700111222'")" 1
 adb shell input keyevent BACK; sleep 1; tap "Unganisha wanaojirudia" 3; shot wanaojirudia 1; tap "Unganisha" 4
-is "wameunganishwa" "$(cnt content://com.android.contacts/contacts _id "display_name='Baraka Mushi'")" 1
+is "wameunganishwa (watu 25 kutoka kadi 26)" "$(cnt content://com.android.contacts/contacts _id)" 25
 adb shell input keyevent BACK; sleep 1; tap "Hamisha zote kwenda Google" 2; shot hamisha 1; adb shell input keyevent BACK; sleep 1
+# akaunti ya mfano ya Google, kisha hamisha wote
+adb shell am force-stop $P; F=/data/data/$P/shared_prefs/mac_contacts.xml; adb exec-out cat $F > p.xml
+python3 - <<'Y'
+s=open('p.xml').read() if __import__('os').path.getsize('p.xml')>50 else "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>"
+s=s.replace('<map />','<map></map>'); open('p.xml','w').write(s.replace('</map>','<string name="acc">mfano@gmail.com&#10;com.google</string></map>'))
+Y
+adb push p.xml /data/local/tmp/p.xml >/dev/null; U=$(adb shell stat -c %u:%g /data/data/$P | tr -d '\r'); adb shell "mkdir -p /data/data/$P/shared_prefs; cat /data/local/tmp/p.xml > $F; chown -R $U /data/data/$P/shared_prefs; restorecon -R /data/data/$P/shared_prefs"
+adb shell am start -n $P/.MainActivity; sleep 4; tap "Zana" 2; tap "Hamisha zote kwenda Google" 2; tap "Hamisha wote.*" 2; shot thibitisha 0; tap "Hamisha" 12; shot baada-hamisha 0
+is "wako Google" "$(cnt $RC _id "deleted=0 AND account_type='com.google'")" 25
+is "waliobaki simu tu" "$(cnt $RC _id "deleted=0 AND account_type IS NULL")" 0
+is "namba hazijapotea" "$(cnt $D _id "mimetype='vnd.android.cursor.item/phone_v2'")" 27
+adb shell input keyevent BACK; sleep 1; shot zana-google 1
 tap "Kadi yangu" 2; shot kadi 1; adb shell input keyevent BACK; sleep 1; tap "Mipangilio" 2; shot mipangilio 1; adb shell input keyevent BACK
 tap "Biashara" 2; shot biashara 1; tap "Lebo" 2; shot lebo 1
 adb shell cmd uimode night yes; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot giza 5
 tap "Christina Peter" 3; shot mtu-giza 1
+I=$(cq content://com.android.contacts/contacts _id | head -1 | grep -o "_id=[0-9]*" | cut -d= -f2); adb shell am start -a android.intent.action.EDIT -d content://com.android.contacts/contacts/$I -t vnd.android.cursor.item/contact -p $P; shot hariri-kutoka-app 4
 adb logcat -d -b crash | grep -A25 "$P" | sed 's/^/@@CRASH /' | head -60
 adb logcat -d -b crash | grep -q "$P" && FAIL=1
 echo "@@MWISHO $FAIL"; exit $FAIL
