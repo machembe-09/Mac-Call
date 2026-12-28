@@ -23,8 +23,8 @@ adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot orodha 
 is "watu wote" "$(cnt $RC _id 'deleted=0')" 25
 # mtu mpya kutoka app nyingine
 adb shell "am start -n $P/.MainActivity -a android.intent.action.INSERT -t vnd.android.cursor.dir/raw_contact --es phone 0789123456 --es name 'AaaJaribio'"; shot fomu 4
-tap "Kuzaliwa"; tap "Hifadhi" 4; shot baada 1
-is "mtu mpya" "$(cnt $D _id "data1='0789123456'")" 1
+tap "Kuzaliwa" 2; tap "Siku" 1; adb shell input text 28; tap "Chagua mwezi" 1; tap "Januari" 1; shot tarehe 0; tap "Sawa" 2; tap "Hifadhi" 4; shot baada 1
+is "kuzaliwa bila mwaka" "$(cnt $D _id "data1='--01-28'")" 1; is "mtu mpya" "$(cnt $D _id "data1='0789123456'")" 1
 adb shell am start -n $P/.MainActivity; sleep 2; tap "AaaJaribio" 3; shot mtu 1
 tap "Hariri" 3; tap "Namba" 1; adb shell input text 0700111222; shot hariri 1; tap "Hifadhi" 4
 is "namba ya pili" "$(cnt $D _id "data1='0700111222'")" 1; is "ya kwanza imebaki" "$(cnt $D _id "data1='0789123456'")" 1

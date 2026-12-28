@@ -156,5 +156,18 @@ private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphic
     }
     if (leave) Ask(t("Uache bila kuhifadhi?", "Discard changes?"), t("Mabadiliko yako yatapotea.", "Your changes will be lost."), t("Acha", "Discard"), true, { leave = false }) { Nav.pop() }
     if (newLab) { var x by remember { mutableStateOf("") }; AlertDialog({ newLab = false }, title = { Text(t("Lebo mpya", "New label")) }, text = { OutlinedTextField(x, { x = it }, singleLine = true) }, confirmButton = { TextButton({ if (x.isNotBlank() && x.trim() !in labs) labs.add(x.trim()); newLab = false }) { Text(t("Ongeza", "Add")) } }) }
-    date?.let { x -> val st = rememberDatePickerState(initialDisplayMode = DisplayMode.Input, yearRange = 1920..2100); DatePickerDialog({ date = null }, { TextButton({ st.selectedDateMillis?.let { x.v = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(it)) }; date = null }) { Text(t("Sawa", "OK")) } }) { DatePicker(st) } }
+    date?.let { x -> DayDialog(x.v, { date = null }) { x.v = it; date = null } }
 }
+
+/** Siku, mwezi na mwaka (mwaka si lazima). */
+@Composable private fun DayDialog(old: String, close: () -> Unit, on: (String) -> Unit) { val m0 = Regex("(\\d{4}|-)-(\\d{1,2})-(\\d{1,2})").find(old)
+    var d by remember { mutableStateOf(m0?.groupValues?.get(3)?.trimStart('0') ?: "") }; var m by remember { mutableIntStateOf(m0?.groupValues?.get(2)?.toIntOrNull() ?: 0) }; var y by remember { mutableStateOf(m0?.groupValues?.get(1)?.takeIf { it.length == 4 } ?: "") }; var open by remember { mutableStateOf(false) }
+    val names = if (Prefs.en.value) listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December") else listOf("Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba")
+    val now = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR); val di = d.toIntOrNull() ?: 0; val yi = y.toIntOrNull()
+    val max = if (m == 0) 31 else java.time.YearMonth.of(yi?.takeIf { it > 1000 } ?: 2024, m).lengthOfMonth(); val ok = m > 0 && di in 1..max && (y.isEmpty() || (yi ?: 0) in 1900..now)
+    AlertDialog(close, title = { Text(t("Tarehe", "Date")) }, text = { Column { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(d, { d = it.filter { c -> c.isDigit() }.take(2) }, Modifier.weight(1f), label = { Text(t("Siku", "Day")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        OutlinedTextField(y, { y = it.filter { c -> c.isDigit() }.take(4) }, Modifier.weight(1.4f), label = { Text(t("Mwaka", "Year")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) }
+        Box(Modifier.padding(top = 12.dp)) { OutlinedButton({ open = true }, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp)) { Text(if (m == 0) t("Chagua mwezi", "Choose month") else names[m - 1]) }; DropdownMenu(open, { open = false }) { names.forEachIndexed { i, n -> DropdownMenuItem({ Text(n) }, { m = i + 1; open = false }) } } }
+        Text(t("Mwaka si lazima.", "The year is optional."), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) } },
+        confirmButton = { TextButton({ on((if (y.isEmpty()) "-" else y) + "-%02d-%02d".format(java.util.Locale.US, m, di)) }, enabled = ok) { Text(t("Sawa", "OK")) } }, dismissButton = { TextButton(close) { Text(t("Ghairi", "Cancel")) } }) }
