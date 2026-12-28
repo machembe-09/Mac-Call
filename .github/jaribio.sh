@@ -36,7 +36,8 @@ adb shell input keyevent BACK; sleep 1; tap "Hamisha zote kwenda Google" 2; shot
 # akaunti ya mfano ya Google, kisha hamisha wote
 adb shell am force-stop $P; F=/data/data/$P/shared_prefs/mac_contacts.xml; adb exec-out cat $F > p.xml
 python3 - <<'Y'
-s=open('p.xml').read() if __import__('os').path.getsize('p.xml')>50 else "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>"
+s=open('p.xml').read()
+s=s if '<map' in s else "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>"
 s=s.replace('<map />','<map></map>'); open('p.xml','w').write(s.replace('</map>','<string name="acc">mfano@gmail.com&#10;com.google</string></map>'))
 Y
 adb push p.xml /data/local/tmp/p.xml >/dev/null; U=$(adb shell stat -c %u:%g /data/data/$P | tr -d '\r'); adb shell "mkdir -p /data/data/$P/shared_prefs; cat /data/local/tmp/p.xml > $F; chown -R $U /data/data/$P/shared_prefs; restorecon -R /data/data/$P/shared_prefs"
