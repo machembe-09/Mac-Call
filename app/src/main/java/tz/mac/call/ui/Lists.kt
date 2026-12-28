@@ -97,6 +97,8 @@ fun addContactIntent(number: String): Intent = Intent(ContactsContract.Intents.I
     .putExtra(ContactsContract.Intents.Insert.PHONE, number)
 
 fun safeStart(ctx: Context, i: Intent) {
+    // Kuhifadhi au kuhariri mtu: fungua Mac-Contacts kama ipo, la sivyo app ya anwani ya simu
+    if (i.action == Intent.ACTION_INSERT || i.action == Intent.ACTION_EDIT) try { ctx.startActivity(Intent(i).setPackage("tz.mac.contacts")); return } catch (_: Exception) { }
     try { ctx.startActivity(i) } catch (_: Exception) { Toast.makeText(ctx, t("Haikuweza kufunguka", "Couldn't open"), Toast.LENGTH_SHORT).show() }
 }
 
