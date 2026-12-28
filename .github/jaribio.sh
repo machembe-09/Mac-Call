@@ -41,12 +41,12 @@ s=s if '<map' in s else "<?xml version='1.0' encoding='utf-8' standalone='yes' ?
 s=s.replace('<map />','<map></map>'); open('p.xml','w').write(s.replace('</map>','<string name="acc">mfano@gmail.com&#10;com.google</string></map>'))
 Y
 adb push p.xml /data/local/tmp/p.xml >/dev/null; U=$(adb shell stat -c %u:%g /data/data/$P | tr -d '\r'); adb shell "mkdir -p /data/data/$P/shared_prefs; cat /data/local/tmp/p.xml > $F; chown -R $U /data/data/$P/shared_prefs; restorecon -R /data/data/$P/shared_prefs"
-adb shell am start -n $P/.MainActivity; sleep 4; tap "Zana" 2; tap "Hamisha zote kwenda Google" 2; tap "Hamisha wote.*" 2; shot thibitisha 0; tap "Hamisha" 12; shot baada-hamisha 0
+adb shell am start -n $P/.MainActivity; sleep 4; tap "Zana" 2; tap "Hamisha zote kwenda Google" 2; tap "Hamisha wote[^\"]*" 2; shot thibitisha 0; tap "Hamisha" 12; shot baada-hamisha 0
 is "wako Google" "$(cnt $RC _id "deleted=0 AND account_type='com.google'")" 25
 is "waliobaki simu tu" "$(cnt $RC _id "deleted=0 AND account_type IS NULL")" 0
 is "namba hazijapotea" "$(cnt $D _id "mimetype='vnd.android.cursor.item/phone_v2'")" 27
 adb shell input keyevent BACK; sleep 1; shot zana-google 1
-tap "Kadi yangu" 2; shot kadi 1; adb shell input keyevent BACK; sleep 1; tap "Mipangilio" 2; shot mipangilio 1; adb shell input keyevent BACK
+tap "Kadi yangu" 2; shot kadi 1; adb shell input keyevent BACK; sleep 1; adb shell input swipe 500 1500 500 700 300; sleep 1; tap "Mipangilio" 2; shot mipangilio 1; adb shell input keyevent BACK
 tap "Biashara" 2; shot biashara 1; tap "Lebo" 2; shot lebo 1
 adb shell cmd uimode night yes; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot giza 5
 tap "Christina Peter" 3; shot mtu-giza 1
