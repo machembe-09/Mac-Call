@@ -57,19 +57,76 @@ object CallManager {
         service?.setAudioRoute(route)
     }
 
+    // ---------- Spika wakati simu ya pili inaita ----------
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private var kicks = 0
+    private var rounds = 0
+    private var waitAt = 0L
+    /** Tunazima na kuwasha spika haraka; hali ya katikati isionyeshwe wala kuhesabiwa. */
+    @Volatile private var kicking = false
+
+    /** Simu ya pili inaita wakati nyingine inaendelea. */
+    private fun waiting(): Boolean = ringing() != null && top().any { it.st() == Call.STATE_ACTIVE || it.st() == Call.STATE_HOLDING }
+
+    /** Simu ya pili imeingia, imepokelewa au imeisha: sekunde chache zijazo mfumo unaweza kuiondoa spika. */
+    fun waitingChanged() { waitAt = android.os.SystemClock.elapsedRealtime() }
+
     /**
-     * Rudisha spika iwapo mtumiaji aliiwasha lakini mfumo umeirejesha earpiece
-     * (hutokea simu ya pili inapoingia, ikifanya simu unayoongea nayo isikike kwa sauti ya chini).
-     * Hairudishi spika kama kuna headset ya waya au bluetooth imeunganishwa.
+     * Simu ya pili ikianza kuita, baadhi ya simu hupeleka sauti kwenye spika ndogo huku Telecom ikiendelea
+     * kudai kuwa spika imewashwa. Kuomba SPEAKER peke yake hapo hakufanyi kitu, hivyo tunaizima na kuiwasha.
      */
-    @Suppress("DEPRECATION")
-    fun reassertSpeaker() {
+    fun keepSpeaker() {
+        waitingChanged()
+        if (audio.value?.route == CallAudioState.ROUTE_SPEAKER) wantSpeaker = true
         if (!wantSpeaker) return
-        val a = audio.value ?: return
-        if (a.route == CallAudioState.ROUTE_SPEAKER) return
+        h.removeCallbacks(watch); kicks = 0; rounds = 0
+        h.postDelayed(watch, 500)
+    }
+
+    private val watch = object : Runnable {
+        override fun run() {
+            if (!wantSpeaker || !waiting() || rounds++ > 40) return
+            // Mara mbili za mwanzo bila masharti (mlio wa simu ya pili huanza kwa kuchelewa), kisha ikibidi tu
+            if (kicks < 2 || (kicks < 8 && !reallyOnSpeaker())) kick()
+            h.postDelayed(this, 1600)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun reallyOnSpeaker(): Boolean = try {
+        val am = service?.getSystemService(android.media.AudioManager::class.java)
+        am == null || am.isSpeakerphoneOn
+    } catch (_: Exception) { true }
+
+    @Suppress("DEPRECATION")
+    private fun kick() {
+        val s = service ?: return
+        val a = s.callAudioState ?: return
+        // Usiguse kama anatumia bluetooth au earphone
         if (a.route == CallAudioState.ROUTE_BLUETOOTH || a.route == CallAudioState.ROUTE_WIRED_HEADSET) { wantSpeaker = false; return }
         if ((a.supportedRouteMask and CallAudioState.ROUTE_SPEAKER) == 0) return
-        if (top().none { it.st() != Call.STATE_DISCONNECTED }) return
-        service?.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+        kicks++; kicking = true
+        s.setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+        h.postDelayed({ if (wantSpeaker) service?.setAudioRoute(CallAudioState.ROUTE_SPEAKER) }, 150)
+        h.postDelayed({ kicking = false; service?.callAudioState?.let { audioChanged(it) } }, 900)
     }
+
+    /** Mfumo umebadilisha njia ya sauti. */
+    @Suppress("DEPRECATION")
+    fun audioChanged(a: CallAudioState) {
+        if (kicking && a.route != CallAudioState.ROUTE_SPEAKER) return
+        audio.value = a
+        when {
+            a.route == CallAudioState.ROUTE_SPEAKER -> wantSpeaker = true
+            !wantSpeaker -> {}
+            a.route == CallAudioState.ROUTE_BLUETOOTH || a.route == CallAudioState.ROUTE_WIRED_HEADSET -> wantSpeaker = false
+            // Spika imeondolewa kwa sababu ya simu ya pili: irudishe
+            waiting() || android.os.SystemClock.elapsedRealtime() - waitAt < 4000 ->
+                if ((a.supportedRouteMask and CallAudioState.ROUTE_SPEAKER) != 0 && top().any { it.st() != Call.STATE_DISCONNECTED })
+                    service?.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+            else -> wantSpeaker = false // imezimwa kwingine (mf. kwenye arifa ya mfumo)
+        }
+    }
+
+    fun callsEnded() { wantSpeaker = false; kicking = false; waitAt = 0; h.removeCallbacksAndMessages(null) }
 }

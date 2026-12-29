@@ -10,6 +10,7 @@ class MacInCallService : InCallService() {
 
     private val stateCb = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
+            if (CallManager.top().size > 1) CallManager.waitingChanged()
             when (state) {
                 Call.STATE_ACTIVE -> {
                     Effects.stopAlert()
@@ -63,6 +64,7 @@ class MacInCallService : InCallService() {
             }
             val others = CallManager.top().count { it != call && it.st() != Call.STATE_DISCONNECTED }
             Notifier.incoming(this, call)
+            if (others > 0) CallManager.keepSpeaker()
             if (others == 0) Effects.startAlert(this, call) else Effects.vibrate(this, 300)
             // Washa skrini na onyesha simu moja kwa moja ikiwa kioo kimezimwa au kimefungwa (lock),
             // au kama arifa haziwezi kuonekana. Simu nyingine inapoendelea, acha arifa tu.
@@ -89,6 +91,7 @@ class MacInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(stateCb)
         CallManager.remove(call)
+        CallManager.waitingChanged()
         // Simu ya namba ya Private: andika taarifa yake Mac - SMS Private, kisha ifute KABISA kwenye call logs.
         call.number()?.takeIf { PrivateBridge.isPrivate(this, it) }?.let { n ->
             val app = applicationContext
@@ -113,7 +116,7 @@ class MacInCallService : InCallService() {
             }.start()
         }
         if (CallManager.top().isEmpty()) {
-            CallManager.wantSpeaker = false
+            CallManager.callsEnded()
             Recorder.stop(this)
             Notifier.cancelCall(this)
             Effects.stopAlert()
@@ -126,9 +129,8 @@ class MacInCallService : InCallService() {
 
     @Deprecated("Deprecated in Java")
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
-        CallManager.audio.value = audioState
         // Mfumo ukiiondoa spika (mf. simu ya pili ikiingia), irudishe kama mtumiaji aliiwasha
-        CallManager.reassertSpeaker()
+        CallManager.audioChanged(audioState)
         if (CallManager.ringing() == null && CallManager.top().isNotEmpty()) Notifier.ongoing(this)
     }
 

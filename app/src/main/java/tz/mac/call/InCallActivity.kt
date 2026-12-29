@@ -676,12 +676,14 @@ fun WaitingBanner(ring: Call, active: Call, act: InCallActivity) {
             Text(t("Simu nyingine inaingia", "Another call is coming in"), color = BrandBlue, fontSize = 13.sp)
             Text(name, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { ring.reject(false, null) }, modifier = Modifier.weight(1f)) { Text(t("Kataa", "Decline"), color = BrandRed, maxLines = 1) }
-                Button(onClick = { act.answer(ring) }, modifier = Modifier.weight(1.4f), colors = ButtonDefaults.buttonColors(containerColor = CallGreen)) {
-                    Text(t("Shikilia & pokea", "Hold & answer"), maxLines = 1)
+                val pad = PaddingValues(horizontal = 6.dp, vertical = 4.dp); val hgt = Modifier.heightIn(min = 50.dp)
+                @Composable fun lab(s: String, c: Color) = Text(s, color = c, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 2, textAlign = TextAlign.Center)
+                OutlinedButton(onClick = { ring.reject(false, null) }, modifier = hgt.weight(1f), contentPadding = pad) { lab(t("Kataa", "Decline"), BrandRed) }
+                Button(onClick = { act.answer(ring) }, modifier = hgt.weight(1.2f), contentPadding = pad, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B7A35))) {
+                    lab(t("Shikilia\nna pokea", "Hold and\nanswer"), Color.White)
                 }
-                Button(onClick = { active.disconnect(); scope.launch { delay(600); act.answer(ring) } }, modifier = Modifier.weight(1.3f),
-                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)) { Text(t("Kata & pokea", "End & answer"), maxLines = 1) }
+                Button(onClick = { active.disconnect(); scope.launch { delay(600); act.answer(ring) } }, modifier = hgt.weight(1.2f), contentPadding = pad,
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue)) { lab(t("Kata\nna pokea", "End and\nanswer"), Color.White) }
             }
         }
     }
