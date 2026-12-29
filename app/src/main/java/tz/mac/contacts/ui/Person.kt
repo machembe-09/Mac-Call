@@ -109,8 +109,8 @@ fun day(s: String): String { val m = Regex("(\\d{4}|-)-(\\d{1,2})-(\\d{1,2})").f
 
 // ---------- Fomu ----------
 private class Ed(val id: Long?, val kind: K, v: String, ty: Int, x: String = "") { var v by mutableStateOf(v); var type by mutableIntStateOf(ty); var x by mutableStateOf(x); var focus = false }
-private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> val m = minOf(i.size.width, i.size.height); val s = 720f / m; if (s < 1) d.setTargetSize((i.size.width * s).toInt(), (i.size.height * s).toInt()); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
-    val m = minOf(b.width, b.height); val q = android.graphics.Bitmap.createBitmap(b, (b.width - m) / 2, (b.height - m) / 2, m, m); java.io.ByteArrayOutputStream().also { q.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, it) }.toByteArray() } catch (_: Exception) { null }
+private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> val s = 960f / maxOf(i.size.width, i.size.height); if (s < 1) d.setTargetSize((i.size.width * s).toInt(), (i.size.height * s).toInt()); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+    java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, it) }.toByteArray() } catch (_: Exception) { null }
 
 @Composable fun FormScreen(s: Form) {
     val c = LocalContext.current; val k = s.id?.let { rememberPerson(it) }
@@ -126,7 +126,7 @@ private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphic
         if (s.email.isNotBlank()) ed.add(Ed(null, K.EMAIL, s.email, Repo.types(K.EMAIL)[0])); ready = true
     }
     val cut = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { x -> val u = x.data?.data; if (x.resultCode == android.app.Activity.RESULT_OK && u != null) Work.quick(c) { photo = jpeg(c, u) ?: error(t("Picha haisomeki.", "Could not read the photo.")); null } }
-    val gal = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) cut.launch(CropActivity.intent(c, u, 1f, true, t("sw", "en") == "en")) }
+    val gal = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) cut.launch(CropActivity.intent(c, u, 0f, false, t("sw", "en") == "en")) }
     val dirty = ready && (name != (k?.name ?: s.name) || photo != null || gone.isNotEmpty() || ed.any { x -> before.firstOrNull { it.id == x.id }?.let { it.value != x.v || it.extra != x.x || it.type != x.type } ?: (x.v.isNotBlank() && x.v != s.phone) })
     BackHandler(dirty) { leave = true }
     val dupe = if (k == null) ed.filter { it.kind == K.PHONE && Prefs.key(it.v).length >= 9 }.firstNotNullOfOrNull { Store.find(it.v) } else null

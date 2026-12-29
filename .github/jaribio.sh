@@ -58,7 +58,8 @@ crop() { adb shell am start -n $P/.CropActivity -d file://$Q/jaribio.jpg "$@" >/
 size() { adb shell "cat $Q/crop-*.jpg" > o.jpg; identify -format '%wx%h' o.jpg; }
 crop; tap "Mraba" 1; shot kata-mraba 0; tap "Kata" 2; is "picha imekatwa mraba" "$(size)" 800x800
 crop; tap "Zungusha" 1; shot kata-zungusha 0; tap "Picha nzima" 2; is "picha imezungushwa" "$(size)" 800x1200
-crop --ef aspect 1.0 --ez fixed true; shot kata-mtu 0; adb shell input swipe 540 1150 640 1150 300; tap "Kata" 2; is "picha ya mtu ni mraba" "$(size)" 800x800
+crop; shot kata-huru 0; tap "Kata" 2; is "crop huanza huru (picha nzima)" "$(size)" 1200x800
+crop --ef aspect 0.45; tap "Kata" 2; is "crop ya ukuta huanza huru" "$(size)" 1200x800
 adb logcat -d -b crash | grep -A25 "$P" | sed 's/^/@@CRASH /' | head -60
 adb logcat -d -b crash | grep -q "$P" && FAIL=1
 echo "@@MWISHO $FAIL"; exit $FAIL
