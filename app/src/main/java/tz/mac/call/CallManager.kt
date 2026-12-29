@@ -16,6 +16,9 @@ object CallManager {
     val audio = MutableStateFlow<CallAudioState?>(null)
     var service: InCallService? = null
 
+    /** Nia ya mtumiaji: je, amewasha spika? Hutumika kurudisha spika pale mfumo unapoiondoa (mf. simu nyingine ikiingia). */
+    @Volatile var wantSpeaker = false
+
     private val cb = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = bump()
         override fun onDetailsChanged(call: Call, details: Call.Details) = bump()
@@ -47,5 +50,26 @@ object CallManager {
     fun setMuted(on: Boolean) { service?.setMuted(on) }
 
     @Suppress("DEPRECATION")
-    fun setRoute(route: Int) { service?.setAudioRoute(route) }
+    fun setRoute(route: Int) {
+        // Kumbuka nia ya mtumiaji: spika iwashwe au izimwe
+        if (route == CallAudioState.ROUTE_SPEAKER) wantSpeaker = true
+        else wantSpeaker = false
+        service?.setAudioRoute(route)
+    }
+
+    /**
+     * Rudisha spika iwapo mtumiaji aliiwasha lakini mfumo umeirejesha earpiece
+     * (hutokea simu ya pili inapoingia, ikifanya simu unayoongea nayo isikike kwa sauti ya chini).
+     * Hairudishi spika kama kuna headset ya waya au bluetooth imeunganishwa.
+     */
+    @Suppress("DEPRECATION")
+    fun reassertSpeaker() {
+        if (!wantSpeaker) return
+        val a = audio.value ?: return
+        if (a.route == CallAudioState.ROUTE_SPEAKER) return
+        if (a.route == CallAudioState.ROUTE_BLUETOOTH || a.route == CallAudioState.ROUTE_WIRED_HEADSET) { wantSpeaker = false; return }
+        if ((a.supportedRouteMask and CallAudioState.ROUTE_SPEAKER) == 0) return
+        if (top().none { it.st() != Call.STATE_DISCONNECTED }) return
+        service?.setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+    }
 }

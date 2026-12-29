@@ -113,6 +113,7 @@ class MacInCallService : InCallService() {
             }.start()
         }
         if (CallManager.top().isEmpty()) {
+            CallManager.wantSpeaker = false
             Recorder.stop(this)
             Notifier.cancelCall(this)
             Effects.stopAlert()
@@ -126,6 +127,8 @@ class MacInCallService : InCallService() {
     @Deprecated("Deprecated in Java")
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         CallManager.audio.value = audioState
+        // Mfumo ukiiondoa spika (mf. simu ya pili ikiingia), irudishe kama mtumiaji aliiwasha
+        CallManager.reassertSpeaker()
         if (CallManager.ringing() == null && CallManager.top().isNotEmpty()) Notifier.ongoing(this)
     }
 
