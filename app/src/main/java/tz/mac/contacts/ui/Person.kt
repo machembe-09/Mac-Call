@@ -47,8 +47,14 @@ import tz.mac.contacts.*
 private fun e(s: String) = s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 fun card(name: String, phones: List<String>, emails: List<String> = emptyList(), org: String = "") = buildString { append("BEGIN:VCARD\nVERSION:3.0\nN:;${e(name)};;;\nFN:${e(name)}\n"); phones.forEach { append("TEL;TYPE=CELL:$it\n") }; emails.forEach { append("EMAIL:$it\n") }; if (org.isNotBlank()) append("ORG:${e(org)}\n"); append("END:VCARD") }
 
-@Composable fun Act(icon: ImageVector, label: String, color: Color, on: () -> Unit) = Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = on).padding(8.dp).widthIn(min = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.size(54.dp).clip(RoundedCornerShape(19.dp)).background(color), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(25.dp)) }; Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge) }
+/** Ikoni halisi ya app iliyosakinishwa kwenye simu, ikijaza kitufe chetu; null kama app haipo. */
+fun appIcon(c: Context, p: String, px: Int): ImageBitmap? = try { val d = c.packageManager.getApplicationIcon(p); val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888); val cv = android.graphics.Canvas(b)
+    if (d is android.graphics.drawable.AdaptiveIconDrawable) { val o = px / 4; listOf(d.background, d.foreground).forEach { if (it != null) { it.setBounds(-o, -o, px + o, px + o); it.draw(cv) } } } else { d.setBounds(0, 0, px, px); d.draw(cv) }
+    b.asImageBitmap() } catch (_: Exception) { null }
+@Composable fun waIcon(): ImageBitmap? { val c = LocalContext.current; val px = with(LocalDensity.current) { 54.dp.roundToPx() }; return remember(px) { waPkg(c)?.let { appIcon(c, it, px) } } }
+
+@Composable fun Act(icon: ImageVector, label: String, color: Color, img: ImageBitmap? = null, on: () -> Unit) = Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = on).padding(8.dp).widthIn(min = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(54.dp).clip(RoundedCornerShape(19.dp)).background(color), contentAlignment = Alignment.Center) { if (img != null) Image(img, null, Modifier.fillMaxSize()) else Icon(icon, null, tint = Color.White, modifier = Modifier.size(25.dp)) }; Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge) }
 
 @Composable fun PersonScreen(id: Long) {
     val c = LocalContext.current; val k = rememberPerson(id); val clip = LocalClipboardManager.current
@@ -78,7 +84,7 @@ fun card(name: String, phones: List<String>, emails: List<String> = emptyList(),
             Column(Modifier.align(Alignment.BottomStart).padding(22.dp)) { Text(k.name.ifBlank { k.phones.firstOrNull() ?: "" }, color = Color.White, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold); if (k.org.isNotBlank()) Text(k.org, color = Color.White.copy(.88f)) } } }
         item { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Act(Icons.Filled.Call, t("Piga", "Call"), CallGreen) { num { call(c, it) } }; Act(Icons.AutoMirrored.Filled.Message, "SMS", BrandBlue.let { if (MaterialTheme.colorScheme.background.luminance() < .2f) Color(0xFF2B5FD0) else it }) { num { sms(c, it) } }
-            Act(Icons.AutoMirrored.Filled.Chat, "WhatsApp", Color(0xFF0B7A5A)) { num { whatsapp(c, it) } }; Act(Icons.Filled.QrCode2, "QR", Color(0xFF5B6785)) { qr = true } } }
+            Act(Icons.AutoMirrored.Filled.Chat, "WhatsApp", Color(0xFF0B7A5A), waIcon()) { num { whatsapp(c, it) } }; Act(Icons.Filled.QrCode2, "QR", Color(0xFF5B6785)) { qr = true } } }
         biz.filter { it.kind == BK.CUSTOMER }.take(1).forEach { b -> item { Card_ { Line(Icons.Filled.Storefront, if (b.debt > 0) t("Anadaiwa ", "Owes ") + money(b.debt) else t("Mteja asiye na deni", "Customer with no debt"), t("Mteja wa Mac POS", "Mac POS customer") + (if (b.debt > 0 && b.since.isNotBlank()) t(", deni tangu ", ", since ") + day(b.since) else ""), if (b.debt > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) } } }
         biz.filter { it.kind != BK.CUSTOMER }.let { o -> if (o.isNotEmpty()) item { Card_ { o.forEach { b -> Line(if (b.kind == BK.STAFF) Icons.Filled.Badge else if (b.kind == BK.SUPPLIER) Icons.Filled.LocalShipping else Icons.Filled.AccountBalanceWallet, b.kind.title(), b.sub) } } } }
         if (phones.isNotEmpty()) item { Card_ { phones.forEach { r -> Line(Icons.Filled.Phone, pretty(r.value), r.label, MaterialTheme.colorScheme.secondary, if (pick) null else ({ Row { IconButton({ clip.setText(androidx.compose.ui.text.AnnotatedString(r.value)); toast(c, t("Imenakiliwa", "Copied")) }) { Icon(Icons.Filled.ContentCopy, t("Nakili", "Copy"), Modifier.size(19.dp)) }; IconButton({ sms(c, r.value) }) { Icon(Icons.AutoMirrored.Filled.Message, "SMS", Modifier.size(21.dp)) } } })) {

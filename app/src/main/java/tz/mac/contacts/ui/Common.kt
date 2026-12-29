@@ -92,8 +92,9 @@ fun call(c: Context, n: String) { val u = Uri.fromParts("tel", n, null)
 fun sms(c: Context, n: String) { val i = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", n, null))
     if (!(has(c, "tz.mac.sms") && start(c, Intent(i).setPackage("tz.mac.sms"))) && !start(c, i)) toast(c, t("Hakuna app ya SMS.", "No SMS app.")) }
 fun intl(n: String): String { val d = n.filter { it.isDigit() }; return if (n.trim().startsWith("+")) d else if (d.startsWith("0") && d.length == 10) "255" + d.drop(1) else d }
+fun waPkg(c: Context) = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { has(c, it) }
 fun whatsapp(c: Context, n: String) { val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + intl(n)))
-    val p = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { has(c, it) }
+    val p = waPkg(c)
     if (!(p != null && start(c, Intent(i).setPackage(p))) && !start(c, i)) toast(c, t("WhatsApp haipo.", "WhatsApp not found.")) }
 fun pretty(n: String): String { val d = n.filter { it.isDigit() || it == '+' }; return when {
     d.length == 10 && d.startsWith("0") -> "${d.substring(0, 4)} ${d.substring(4, 7)} ${d.substring(7)}"
