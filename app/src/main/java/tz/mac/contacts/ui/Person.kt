@@ -125,7 +125,8 @@ private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphic
         if (ed.none { it.kind == K.PHONE }) ed.add(0, Ed(null, K.PHONE, s.phone, Repo.types(K.PHONE)[0])) else if (s.phone.isNotBlank()) ed.add(Ed(null, K.PHONE, s.phone, Repo.types(K.PHONE)[0]))
         if (s.email.isNotBlank()) ed.add(Ed(null, K.EMAIL, s.email, Repo.types(K.EMAIL)[0])); ready = true
     }
-    val gal = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) Work.quick(c) { photo = jpeg(c, u) ?: error(t("Picha haisomeki.", "Could not read the photo.")); null } }
+    val cut = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { x -> val u = x.data?.data; if (x.resultCode == android.app.Activity.RESULT_OK && u != null) Work.quick(c) { photo = jpeg(c, u) ?: error(t("Picha haisomeki.", "Could not read the photo.")); null } }
+    val gal = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) cut.launch(CropActivity.intent(c, u, 1f, true, t("sw", "en") == "en")) }
     val dirty = ready && (name != (k?.name ?: s.name) || photo != null || gone.isNotEmpty() || ed.any { x -> before.firstOrNull { it.id == x.id }?.let { it.value != x.v || it.extra != x.x || it.type != x.type } ?: (x.v.isNotBlank() && x.v != s.phone) })
     BackHandler(dirty) { leave = true }
     val dupe = if (k == null) ed.filter { it.kind == K.PHONE && Prefs.key(it.v).length >= 9 }.firstNotNullOfOrNull { Store.find(it.v) } else null

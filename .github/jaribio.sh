@@ -51,6 +51,14 @@ tap "Biashara" 2; shot biashara 1; tap "Lebo" 2; shot lebo 1
 adb shell cmd uimode night yes; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; shot giza 5
 tap "Christina Peter" 3; shot mtu-giza 1
 I=$(cq content://com.android.contacts/contacts _id | head -1 | grep -o "_id=[0-9]*" | cut -d= -f2); adb shell am start -a android.intent.action.EDIT -d content://com.android.contacts/contacts/$I -t vnd.android.cursor.item/contact -p $P; shot hariri-kutoka-app 4
+# kukata picha (crop)
+convert -size 600x400 xc:red \( -size 600x400 xc:green \) +append \( -size 600x400 xc:blue -size 600x400 xc:yellow +append \) -append c.jpg; adb push c.jpg /data/local/tmp/c.jpg >/dev/null; Q=/data/data/$P/cache; U=$(adb shell stat -c %u:%g /data/data/$P | tr -d '\r')
+adb shell "mkdir -p $Q; cat /data/local/tmp/c.jpg > $Q/jaribio.jpg; chown -R $U $Q; restorecon -R $Q"
+crop() { adb shell am start -n $P/.CropActivity -d file://$Q/jaribio.jpg "$@" >/dev/null; sleep 3; }
+size() { adb shell "cat $Q/crop-*.jpg" > o.jpg; identify -format '%wx%h' o.jpg; }
+crop; tap "Mraba" 1; shot kata-mraba 0; tap "Kata" 2; is "picha imekatwa mraba" "$(size)" 800x800
+crop; tap "Zungusha" 1; shot kata-zungusha 0; tap "Picha nzima" 2; is "picha imezungushwa" "$(size)" 800x1200
+crop --ef aspect 1.0 --ez fixed true; shot kata-mtu 0; adb shell input swipe 540 1150 640 1150 300; tap "Kata" 2; is "picha ya mtu ni mraba" "$(size)" 800x800
 adb logcat -d -b crash | grep -A25 "$P" | sed 's/^/@@CRASH /' | head -60
 adb logcat -d -b crash | grep -q "$P" && FAIL=1
 echo "@@MWISHO $FAIL"; exit $FAIL
