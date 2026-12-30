@@ -32,6 +32,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.APP_CONTACTS" />
             </intent-filter>
+            <!-- Mac-App-Store hufungua app hii kwa kiungo hiki -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="macapp" android:host="open" />
+            </intent-filter>
             <!-- Kufungua orodha au mtu mmoja -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

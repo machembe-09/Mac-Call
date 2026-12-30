@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
 
     /** Maombi kutoka Mac-Call, Mac - SMS na app nyingine. */
     private fun route(i: Intent) {
+        if (i.data?.scheme == "macapp") i.setAction(Intent.ACTION_MAIN).setData(null) // imefunguliwa na Mac-App-Store
         Nav.owner = this; Nav.exit = null; Nav.pick.value = Pick.NONE; Nav.reset(); val u = i.data; val type = i.type ?: u?.let { try { contentResolver.getType(it) } catch (_: Exception) { null } } ?: ""
         when (i.action) {
             Intent.ACTION_INSERT -> { Nav.exit = { setResult(Activity.RESULT_OK); finish() }; Nav.go(Form(name = i.getStringExtra(ContactsContract.Intents.Insert.NAME) ?: "", phone = i.getStringExtra(ContactsContract.Intents.Insert.PHONE) ?: "", email = i.getStringExtra(ContactsContract.Intents.Insert.EMAIL) ?: "")) }
