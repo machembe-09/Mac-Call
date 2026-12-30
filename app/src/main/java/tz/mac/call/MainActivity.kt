@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(i: Intent?) {
-        if (i == null) return
+        if (i == null || i.data?.scheme == "macapp") return // imefunguliwa na Mac-App-Store
         when {
             i.action == Intent.ACTION_DIAL || i.action == Intent.ACTION_VIEW -> {
                 dialNumber.value = i.data?.schemeSpecificPart ?: ""
