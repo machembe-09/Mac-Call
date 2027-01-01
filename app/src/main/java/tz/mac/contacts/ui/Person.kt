@@ -109,7 +109,7 @@ fun day(s: String): String { val m = Regex("(\\d{4}|-)-(\\d{1,2})-(\\d{1,2})").f
 
 // ---------- Fomu ----------
 private class Ed(val id: Long?, val kind: K, v: String, ty: Int, x: String = "") { var v by mutableStateOf(v); var type by mutableIntStateOf(ty); var x by mutableStateOf(x); var focus = false }
-private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> val s = 960f / maxOf(i.size.width, i.size.height); if (s < 1) d.setTargetSize((i.size.width * s).toInt(), (i.size.height * s).toInt()); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+private fun jpeg(c: Context, u: Uri): ByteArray? = try { val b = if (android.os.Build.VERSION.SDK_INT < 28) c.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }.let { val s = 960f / maxOf(it.width, it.height); if (s < 1) android.graphics.Bitmap.createScaledBitmap(it, (it.width * s).toInt(), (it.height * s).toInt(), true) else it } else android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> val s = 960f / maxOf(i.size.width, i.size.height); if (s < 1) d.setTargetSize((i.size.width * s).toInt(), (i.size.height * s).toInt()); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
     java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, it) }.toByteArray() } catch (_: Exception) { null }
 
 @Composable fun FormScreen(s: Form) {

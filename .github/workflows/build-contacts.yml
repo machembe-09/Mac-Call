@@ -3,7 +3,7 @@
 name: Mac Contacts APK
 on:
   push:
-    branches: [ mac-contacts ]
+    branches: [ mac-contacts, contacts9 ]
 permissions:
   contents: write
 jobs:
@@ -25,13 +25,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'macsms' }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease lintRelease --no-daemon || ./gradlew assembleRelease --no-daemon
+          python3 -c "import re,glob;[print('@@API',m) for f in glob.glob('app/build/reports/lint-results-release.xml') for m in re.findall(r'id=.NewApi.[\s\S]{0,900}?line=.\d+', open(f).read())];print('@@LINT mwisho')"
           cp app/build/outputs/apk/release/app-release.apk Mac-Contacts.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: Mac-Contacts.apk }
   jaribio:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [ 28, 34 ] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -42,9 +46,10 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/jaribio.sh }
+        with: { api-level: ${{ matrix.api }}, target: google_apis, arch: x86_64, profile: pixel_6, script: bash .github/jaribio.sh }
   weka:
     needs: jaribio
+    if: github.ref_name == 'mac-contacts'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
