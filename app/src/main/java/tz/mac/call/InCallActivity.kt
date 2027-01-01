@@ -110,8 +110,8 @@ class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
+        if (android.os.Build.VERSION.SDK_INT >= 27) setTurnScreenOn(true)
         // Washa kioo na onyesha juu ya lock hata kwenye matoleo ya zamani ya Android
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
