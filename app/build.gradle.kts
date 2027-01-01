@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "tz.mac.call"
-        minSdk = 29
+        minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 1
         versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
@@ -53,6 +53,7 @@ android {
         compose = true
     }
     lint {
+        checkOnly += "NewApi"
         checkReleaseBuilds = false
         abortOnError = false
     }

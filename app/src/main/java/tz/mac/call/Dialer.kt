@@ -4,6 +4,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
@@ -17,8 +18,13 @@ object Dialer {
     fun tm(ctx: Context): TelecomManager = ctx.getSystemService(TelecomManager::class.java)
 
     fun isDefault(ctx: Context): Boolean = try {
-        ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER)
+        if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER)
+        else tm(ctx).defaultDialerPackage == ctx.packageName
     } catch (_: Exception) { false }
+
+    /** Ukurasa wa mfumo wa kuiweka Mac-Call iwe app ya simu. Android 9 kushuka haina RoleManager. */
+    fun defaultIntent(ctx: Context): Intent = if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_DIALER)
+        else Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, ctx.packageName)
 
     fun accounts(ctx: Context): List<PhoneAccountHandle> = try { tm(ctx).callCapablePhoneAccounts } catch (_: Exception) { emptyList() }
 

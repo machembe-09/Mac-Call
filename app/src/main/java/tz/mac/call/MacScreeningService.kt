@@ -9,7 +9,8 @@ import android.telecom.TelecomManager
 class MacScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
         Prefs.init(this)
-        val incoming = details.callDirection == Call.Details.DIRECTION_INCOMING
+        // Android 9 kushuka huuliza kwa simu zinazoingia tu
+        val incoming = android.os.Build.VERSION.SDK_INT < 29 || details.callDirection == Call.Details.DIRECTION_INCOMING
         val hidden = details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
         val block = incoming && Screening.shouldBlock(this, details.handle?.schemeSpecificPart, hidden)
         val resp = CallResponse.Builder()

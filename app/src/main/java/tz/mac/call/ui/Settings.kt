@@ -223,7 +223,7 @@ fun CallerIdPage(nav: Nav) {
     val pv = Prefs.version.intValue
     val spamList = remember(pv) { Prefs.set("spam").sorted() }
     val screeningHeld = remember(pv) {
-        try { ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING) } catch (_: Exception) { false }
+        try { if (android.os.Build.VERSION.SDK_INT >= 29) ctx.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING) else Dialer.isDefault(ctx) } catch (_: Exception) { false }
     }
     PageScaffold(t("Kitambulisho cha mpigaji na spam", "Caller ID & spam"), { nav.pop() }) {
         item { SectionTitle(t("Kitambulisho", "Caller ID")) }

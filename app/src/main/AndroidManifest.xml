@@ -105,6 +105,11 @@
         <!-- Rekodi zinazosubiri kutumwa Mac Ofisi (Mac - SMS peke yake inajibiwa) -->
         <provider android:name=".RecProvider" android:authorities="tz.mac.call.rec" android:exported="true" />
 
+        <!-- Kusikiliza na kushiriki rekodi kwenye Android 9 kushuka -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="tz.mac.call.files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
+        </provider>
+
         <receiver android:name=".RecSyncReceiver" android:exported="true">
             <intent-filter><action android:name="tz.mac.call.REC_SYNC" /></intent-filter>
         </receiver>

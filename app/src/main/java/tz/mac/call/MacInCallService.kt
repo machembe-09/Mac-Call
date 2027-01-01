@@ -45,7 +45,11 @@ class MacInCallService : InCallService() {
         } catch (_: Exception) { }
     }
 
+    /** Simu zilizoita (zilizoingia): Android 9 kushuka haisemi mwelekeo wa simu. */
+    private val rang: MutableSet<Call> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
     override fun onCallAdded(call: Call) {
+        if (call.st() == Call.STATE_RINGING) rang += call
         super.onCallAdded(call)
         Prefs.init(this)
         CallManager.service = this
@@ -98,7 +102,7 @@ class MacInCallService : InCallService() {
             try {
                 val cause = call.details.disconnectCause?.code
                 val answered = call.details.connectTimeMillis > 0
-                val outgoing = call.details.callDirection == Call.Details.DIRECTION_OUTGOING
+                val outgoing = if (android.os.Build.VERSION.SDK_INT >= 29) call.details.callDirection == Call.Details.DIRECTION_OUTGOING else !rang.contains(call)
                 val kind = when {
                     cause == android.telecom.DisconnectCause.MISSED -> "missed"
                     !answered && !outgoing -> "declined"

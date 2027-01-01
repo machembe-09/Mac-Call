@@ -46,14 +46,15 @@ object Recorder {
     private var out: Out? = null
 
     /** Mahali rekodi inapoandikwa: folda ya simu (uri), au sehemu ya siri ya kusubiri kutumwa Mac Ofisi (file). */
-    private class Out(val uri: Uri?, val file: java.io.File?) {
+    private class Out(val uri: Uri?, val file: java.io.File?, val mine: Boolean = false) {
         fun open(ctx: Context): ParcelFileDescriptor? = if (file != null) ParcelFileDescriptor.open(file,
             ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
             else ctx.contentResolver.openFileDescriptor(uri!!, "w")
         fun drop(ctx: Context) { try { if (file != null) file.delete() else ctx.contentResolver.delete(uri!!, null, null) } catch (_: Exception) { } }
         fun keep(ctx: Context) { try {
+            if (mine) return
             if (file != null) Outbox.commit(file)
-            else ctx.contentResolver.update(uri!!, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+            else if (Build.VERSION.SDK_INT >= 29) ctx.contentResolver.update(uri!!, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
         } catch (_: Exception) { } }
     }
     private var am: AudioManager? = null
@@ -61,7 +62,10 @@ object Recorder {
     private var pcm: PcmRec? = null   // njia ya kurekodi yenye gain (kuongeza nguvu ya sauti)
 
     private fun folder() = if (Build.VERSION.SDK_INT >= 31) "Recordings/Mac-Call" else "Music/Mac-Call"
+    @androidx.annotation.RequiresApi(29)
     private fun collection(): Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    /** Android 9 kushuka: rekodi zinakaa kwenye folda ya Mac-Call yenyewe, bila kuomba ruhusa ya mafaili. */
+    private fun oldDir(ctx: Context): java.io.File? = ctx.getExternalFilesDir("rekodi")
 
     private val h = Handler(Looper.getMainLooper())
     // Vyanzo vya sauti kwa mpangilio: sauti ya simu yenyewe kwanza, kisha maikrofoni
@@ -155,6 +159,7 @@ object Recorder {
         val clean = who.filter { it.isLetterOrDigit() || it == ' ' }.trim().replace(' ', '_').take(30).ifBlank { "simu" }
         val name = "MacCall_${clean}_$stamp.m4a"
         if (Outbox.on(ctx)) return Out(null, Outbox.part(ctx, name))
+        if (Build.VERSION.SDK_INT < 29) return oldDir(ctx)?.let { Out(null, java.io.File(it, name), true) }
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, name)
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
@@ -224,18 +229,26 @@ object Recorder {
         try { mr?.release() } catch (_: Exception) { }
         try { pfd?.close() } catch (_: Exception) { }
         pcm = null
-        val office = out?.file != null
+        val office = out?.let { it.file != null && !it.mine } == true
+        val where = if (out?.mine == true) "Mac-Call" else folder()
         out?.let { if (ok) it.keep(ctx) else it.drop(ctx) }
         mr = null; pfd = null; out = null
         active.value = false
         restoreVoice()
         try { ctx.stopService(Intent(ctx, RecordService::class.java)) } catch (_: Exception) { }
         if (ok && !Prefs.bool("rec_silent")) Toast.makeText(ctx, if (office) t("Rekodi itatumwa Mac Ofisi", "Recording will be sent to Mac Ofisi")
-            else t("Rekodi imehifadhiwa: ${folder()}", "Recording saved: ${folder()}"), Toast.LENGTH_LONG).show()
+            else t("Rekodi imehifadhiwa: $where", "Recording saved: $where"), Toast.LENGTH_LONG).show()
     }
 
     fun list(ctx: Context): List<Recording> {
         val out = ArrayList<Recording>()
+        if (Build.VERSION.SDK_INT < 29) {
+            oldDir(ctx)?.listFiles()?.filter { it.length() > 0 }?.sortedByDescending { it.lastModified() }?.forEach { f ->
+                val ms = try { android.media.MediaMetadataRetriever().run { setDataSource(f.path); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull().also { release() } } } catch (_: Exception) { null } ?: 0L
+                try { out += Recording(androidx.core.content.FileProvider.getUriForFile(ctx, "tz.mac.call.files", f), f.name, f.lastModified(), ms) } catch (_: Exception) { }
+            }
+            return out
+        }
         try {
             ctx.contentResolver.query(
                 collection(),

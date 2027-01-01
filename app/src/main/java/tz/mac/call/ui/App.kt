@@ -74,13 +74,14 @@ fun AppRoot(act: MainActivity) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     val nav = remember { Nav(stack) }
     var isDefault by remember { mutableStateOf(Dialer.isDefault(ctx)) }
-    val rm = remember { ctx.getSystemService(RoleManager::class.java) }
 
     val reload: () -> Unit = { scope.launch(Dispatchers.IO) { Store.reload(ctx) } }
 
     val screenLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val requestScreening: () -> Unit = {
-        try {
+        // Android 9 kushuka: app ya simu iliyochaguliwa ndiyo inayochuja, haihitaji ruhusa nyingine
+        if (Build.VERSION.SDK_INT >= 29) try {
+            val rm = ctx.getSystemService(RoleManager::class.java)
             if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING))
                 screenLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
         } catch (_: Exception) { }
@@ -91,7 +92,7 @@ fun AppRoot(act: MainActivity) {
         if (isDefault && !Prefs.bool("asked_screen")) { Prefs.put("asked_screen", true); requestScreening() }
     }
     val requestDefault: () -> Unit = {
-        try { roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER)) } catch (_: Exception) { }
+        try { roleLauncher.launch(Dialer.defaultIntent(ctx)) } catch (_: Exception) { }
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         reload()
