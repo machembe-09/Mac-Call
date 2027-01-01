@@ -12,7 +12,8 @@ print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else print('')" "$
 tap() { local b=""; for i in 1 2 3 4; do b=$(B "$1"); [ -n "$b" ] && break; sleep 1.5; done; if [ -z "$b" ]; then echo "@@KOSA haionekani: $1"; FAIL=1; else adb shell input tap $b; sleep "${2:-1.5}"; fi; }
 RC=content://com.android.contacts/raw_contacts; D=content://com.android.contacts/data
 adb root; sleep 3; adb wait-for-device; adb shell settings put global hide_error_dialogs 1
-add() { adb shell "content insert --uri $RC --bind account_type:n: --bind account_name:n:" ; local r=$(cq $RC _id | tail -1 | grep -o '_id=[0-9]*' | cut -d= -f2)
+NUL="--bind account_type:n: --bind account_name:n:"; [ "$(adb shell getprop ro.build.version.sdk | tr -d "\r")" -lt 29 ] && NUL="--bind starred:i:0"
+add() { adb shell "content insert --uri $RC $NUL" ; local r=$(cq $RC _id | tail -1 | grep -o '_id=[0-9]*' | cut -d= -f2)
   adb shell "content insert --uri $D --bind raw_contact_id:i:$r --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$1'"
   adb shell "content insert --uri $D --bind raw_contact_id:i:$r --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'$2' --bind data2:i:2"; }
 adb logcat -c; adb install -r Mac-Contacts.apk
